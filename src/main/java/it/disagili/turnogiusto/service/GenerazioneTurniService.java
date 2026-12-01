@@ -1,6 +1,7 @@
 package it.disagili.turnogiusto.service;
 
 import it.disagili.turnogiusto.model.AssegnazioneTurno;
+import it.disagili.turnogiusto.model.Assenza;
 import it.disagili.turnogiusto.model.Contratto;
 import it.disagili.turnogiusto.model.Dipendente;
 import it.disagili.turnogiusto.model.Disponibilita;
@@ -37,6 +38,7 @@ public class GenerazioneTurniService {
     private final DipendenteRepository dipendenti;
     private final DisponibilitaRepository disponibilita;
     private final VerificatorePropostaTurni verificatore;
+    private final AssenzaService assenze;
 
     /** Senza controlli sui vincoli: serve ai test dell'algoritmo. L'applicazione usa {@link #conVincoli()}. */
     public GenerazioneTurniService() {
@@ -59,10 +61,17 @@ public class GenerazioneTurniService {
     /** Permette ai test del service di fornire le letture in memoria. */
     GenerazioneTurniService(FabbisognoRepository fabbisogni, DipendenteRepository dipendenti,
                             DisponibilitaRepository disponibilita, VerificatorePropostaTurni verificatore) {
+        this(fabbisogni, dipendenti, disponibilita, verificatore, new AssenzaService());
+    }
+
+    GenerazioneTurniService(FabbisognoRepository fabbisogni, DipendenteRepository dipendenti,
+                            DisponibilitaRepository disponibilita, VerificatorePropostaTurni verificatore,
+                            AssenzaService assenze) {
         this.fabbisogni = fabbisogni;
         this.dipendenti = dipendenti;
         this.disponibilita = disponibilita;
         this.verificatore = verificatore;
+        this.assenze = assenze;
     }
 
     /** Restituisce il piano e i dati necessari per mostrarlo, compreso lo stato della verifica. */
@@ -109,6 +118,10 @@ public class GenerazioneTurniService {
         }
 
         List<Turno> richiesti = creaTurniRichiesti(lunedi, orari, giorniFestivi, fabbisogni.trovaTutti());
+        // Il turno di domenica puo terminare lunedi: leggiamo fino alla fine reale dell'ultimo turno.
+        LocalDateTime finePeriodo = richiesti.stream().map(Turno::fine).max(Comparator.naturalOrder())
+                .orElse(lunedi.plusWeeks(1).atStartOfDay());
+        List<Assenza> indisponibilita = assenze.trovaNelPeriodo(lunedi.atStartOfDay(), finePeriodo);
         DatiDipendenti dati = caricaDipendenti(lunedi, richiesti, storico);
         Map<Integer, List<Disponibilita>> finestrePerDipendente = new HashMap<>();
         List<Turno> turni = new ArrayList<>();
@@ -128,6 +141,7 @@ public class GenerazioneTurniService {
                 AssegnazioneTurno candidata = new AssegnazioneTurno(dipendente.getId(),
                         richiesto.inizio(), richiesto.fine());
                 if (haSovrapposizioni(candidata, proposta) || haSovrapposizioni(candidata, storico)
+                        || assente(candidata, indisponibilita)
                         || !copreTurno(dipendente, candidata, finestrePerDipendente)) {
                     continue;
                 }
@@ -163,6 +177,7 @@ public class GenerazioneTurniService {
                     if (dipendente.getRuolo() == turno.ruolo() && contratto != null
                             && contratto.isValidoIl(turno.inizio().toLocalDate())
                             && !haSovrapposizioni(candidata, storico)
+                            && !assente(candidata, indisponibilita)
                             && copreTurno(dipendente, candidata, finestrePerDipendente)) {
                         idonei.add(dipendente.getId());
                     }
@@ -266,6 +281,11 @@ public class GenerazioneTurniService {
             }
         }
         return false;
+    }
+
+    private boolean assente(AssegnazioneTurno turno, List<Assenza> indisponibilita) {
+        return indisponibilita.stream().anyMatch(a -> a.dipendenteId() == turno.dipendenteId()
+                && a.siSovrappone(turno.inizio(), turno.fine()));
     }
 
     private List<AssegnazioneTurno> copiaConfinanti(LocalDate lunedi, List<AssegnazioneTurno> confinanti) {

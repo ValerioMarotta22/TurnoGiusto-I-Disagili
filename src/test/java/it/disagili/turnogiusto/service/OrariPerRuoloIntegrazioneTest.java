@@ -32,7 +32,7 @@ class OrariPerRuoloIntegrazioneTest {
                 }
                 return fabbisogni;
             }
-        }, dipendenti, new DisponibilitaRepository(), new VerificatoreVincoliUS07());
+        }, dipendenti, new DisponibilitaRepository(), new VerificatoreVincoliUS07(), it.disagili.turnogiusto.support.AssenzeInMemoria.service());
     }
 
     private void verificaOrari(PianoSettimanale piano) {

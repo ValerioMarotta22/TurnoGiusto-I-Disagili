@@ -100,7 +100,7 @@ class QuotaPartTimeTest {
             @Override public List<Disponibilita> trovaPerDipendente(int id) {
                 return List.of(new Disponibilita(id, DayOfWeek.MONDAY, LocalTime.of(11, 0), LocalTime.of(17, 0)));
             }
-        }, new VerificatoreVincoliUS07());
+        }, new VerificatoreVincoliUS07(), it.disagili.turnogiusto.support.AssenzeInMemoria.service());
     }
 
     @Test
