@@ -23,13 +23,13 @@ public final class Autorizzazioni {
         }
         return switch (utente.tipo()) {
             case TITOLARE -> switch (funzione) {
-                case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO -> true;
+                case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO, VALUTA_RICHIESTE -> true;
                 case LE_MIE_DISPONIBILITA, I_MIEI_TURNI, LE_MIE_RICHIESTE -> false;
             };
             case DIPENDENTE -> switch (funzione) {
                 case I_MIEI_TURNI, LE_MIE_RICHIESTE -> true;
                 case LE_MIE_DISPONIBILITA -> utente.partTime();
-                case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO -> false;
+                case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO, VALUTA_RICHIESTE -> false;
             };
         };
     }

@@ -29,7 +29,7 @@ class AutorizzazioniTest {
     @Test
     void ilTitolareGestisceTuttoTranneLePagineDelDipendente() {
         assertEquals(EnumSet.of(Funzione.GESTIONE_DIPENDENTI, Funzione.DISPONIBILITA_PART_TIME, Funzione.FABBISOGNO,
-                Funzione.GENERA_PIANO, Funzione.MODIFICA_PIANO), consentite(TITOLARE));
+                Funzione.GENERA_PIANO, Funzione.MODIFICA_PIANO, Funzione.VALUTA_RICHIESTE), consentite(TITOLARE));
     }
 
     @Test
