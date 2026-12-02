@@ -7,6 +7,7 @@
       fx:controller="it.disagili.turnogiusto.ui.RichiesteAssenzaController">
     <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
     <Label text="Le mie richieste di ferie e permessi" styleClass="titolo"/>
+    <Label fx:id="statoModulo" text="Nuova richiesta" styleClass="sottotitolo"/>
     <Label text="Ferie: scegli il primo e l'ultimo giorno incluso. Permesso: indica anche gli orari di inizio e fine." wrapText="true"/>
     <FlowPane hgap="10" vgap="8">
         <Label text="Tipo"/><ComboBox fx:id="tipo" accessibleText="Tipo richiesta"/>
@@ -18,8 +19,14 @@
     <TextArea fx:id="motivo" promptText="Motivo (facoltativo, massimo 1000 caratteri)" prefRowCount="2" wrapText="true" accessibleText="Motivo richiesta"/>
     <HBox spacing="10">
         <Button fx:id="invia" text="Invia richiesta" onAction="#onInvia" styleClass="principale"/>
+        <Button fx:id="annullaModifica" text="Annulla modifica" onAction="#onAnnullaModifica" disable="true"/>
         <Button fx:id="aggiorna" text="Aggiorna esiti" onAction="#onAggiorna"/>
     </HBox>
     <TableView fx:id="tabella" minHeight="160" VBox.vgrow="ALWAYS"/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Button fx:id="modifica" text="Modifica richiesta" onAction="#onModifica" disable="true"/>
+        <Button fx:id="elimina" text="Elimina richiesta" onAction="#onElimina" disable="true"/>
+        <Label text="Seleziona una richiesta in attesa. Le richieste già valutate restano consultabili." wrapText="true"/>
+    </HBox>
     <Label fx:id="messaggio" wrapText="true" styleClass="stato"/>
 </VBox>

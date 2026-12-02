@@ -5,6 +5,7 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /** JDBC delle richieste ferie/permessi; non gestisce i certificati medici. */
 public class RichiestaAssenzaRepository {
@@ -46,6 +47,43 @@ public class RichiestaAssenzaRepository {
                 while (r.next()) risultato.add(leggi(r));
             }
             return risultato;
+        }
+    }
+
+    public Optional<RichiestaAssenza> trovaPerId(int id, int dipendenteId) throws SQLException {
+        try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement(
+                LETTURA + " WHERE r.id = ? AND r.dipendente_id = ?")) {
+            s.setInt(1, id);
+            s.setInt(2, dipendenteId);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next() ? Optional.of(leggi(r)) : Optional.empty();
+            }
+        }
+    }
+
+    /** Il controllo nello stesso UPDATE protegge anche da un'approvazione arrivata nel frattempo. */
+    public boolean modificaSeInAttesa(RichiestaAssenza richiesta) throws SQLException {
+        try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement("""
+                UPDATE richiesta_assenza SET inizio = ?, fine = ?, motivo = ?
+                WHERE id = ? AND dipendente_id = ? AND stato = 'IN_ATTESA'
+                """)) {
+            s.setTimestamp(1, Timestamp.valueOf(richiesta.inizio()));
+            s.setTimestamp(2, Timestamp.valueOf(richiesta.fine()));
+            s.setString(3, richiesta.motivo());
+            s.setInt(4, richiesta.id());
+            s.setInt(5, richiesta.dipendenteId());
+            return s.executeUpdate() == 1;
+        }
+    }
+
+    /** Una richiesta gia valutata, o di un altro dipendente, non viene mai eliminata. */
+    public boolean eliminaSeInAttesa(int id, int dipendenteId) throws SQLException {
+        try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement("""
+                DELETE FROM richiesta_assenza WHERE id = ? AND dipendente_id = ? AND stato = 'IN_ATTESA'
+                """)) {
+            s.setInt(1, id);
+            s.setInt(2, dipendenteId);
+            return s.executeUpdate() == 1;
         }
     }
 

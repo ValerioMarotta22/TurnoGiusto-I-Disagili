@@ -34,8 +34,15 @@ class RichiestaAssenzaServiceTest {
             assertThrows(SecurityException.class, () -> service.invia(utente, TipoAssenza.FERIE,
                     inizio, inizio.plusDays(1), ""));
             assertThrows(SecurityException.class, () -> service.mieRichieste(utente));
+            assertThrows(SecurityException.class, () -> service.modifica(utente, 42, inizio, inizio.plusDays(1), ""));
+            assertThrows(SecurityException.class, () -> service.elimina(utente, 42));
         }
         assertTrue(salvate.isEmpty());
+    }
+
+    @Test void idNonValidoNonRaggiungeIlRepository() {
+        assertThrows(IllegalArgumentException.class, () -> service.modifica(io, 0, inizio, inizio.plusDays(1), ""));
+        assertThrows(IllegalArgumentException.class, () -> service.elimina(io, -1));
     }
 
     @Test void validaPeriodoTipoETestiPrimaDiScrivere() {

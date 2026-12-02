@@ -8,6 +8,10 @@
 .errore { -fx-background-color: #fce8e6; -fx-text-fill: #9c2424; }
 .table-cell { -fx-padding: 10; -fx-alignment: CENTER-LEFT; }
 .list-cell { -fx-padding: 10; }
+/* Stato delle richieste nella pagina del dipendente; testo leggibile anche sulla riga selezionata. */
+.table-cell.richiesta-in-attesa { -fx-background-color: #fff3bf; -fx-text-fill: #705300; -fx-font-weight: bold; }
+.table-cell.richiesta-rifiutata { -fx-background-color: #f8d7da; -fx-text-fill: #842029; -fx-font-weight: bold; }
+.table-cell.richiesta-approvata { -fx-background-color: #d1e7dd; -fx-text-fill: #0f5132; -fx-font-weight: bold; }
 .fasce-disponibilita, .fasce-disponibilita > .viewport { -fx-background-color: transparent; }
 .fasce-disponibilita { -fx-background-insets: 0; -fx-padding: 0; }
 
