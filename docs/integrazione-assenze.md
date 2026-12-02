@@ -15,7 +15,11 @@ Il generatore legge soltanto assenze effettive e scarta i candidati anche nell'o
 - Valerio puo chiamare `registra(connessione, assenza)` quando valida una malattia, usando la stessa transazione JDBC della validazione (`autoCommit=false`). Commit e rollback restano al service chiamante.
 - La registrazione e un'API interna: autorizzazione e validazione della richiesta spettano al service della storia. Non chiamarla direttamente dalla UI.
 
-US15, US17, US20, US22 e modifica manuale dei turni non sono implementate qui. I piani gia salvati non vengono riscritti: il controllo nella modifica manuale resta l'integrazione di Valerio. Per una nuova bozza, il generatore rilegge le assenze.
+US15, US17, US20 e US22 non sono implementate qui. I piani gia salvati non vengono riscritti.
+Su richiesta successiva di Edoardo, il branch `feature/edoardo-natale-assenze-modifica-piano` collega anche
+le assenze alla modifica manuale: filtro dei candidati, controllo dell'assegnazione e del salvataggio,
+avvisi sui conflitti esistenti e sportello dei periodi. Vedere [verifica-natale-assenze.md](verifica-natale-assenze.md).
+Per una nuova bozza, il generatore rilegge le assenze.
 
 ## Database
 

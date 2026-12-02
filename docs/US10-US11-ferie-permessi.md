@@ -35,7 +35,9 @@ Il rifiuto non registra assenze. Non vengono modificati i file o i flussi delle 
 
 Il generatore legge le assenze ad ogni nuova generazione, anche nell'ottimizzazione dei posti scoperti.
 I piani gia salvati e le bozze generate prima dell'approvazione non sono aggiornati automaticamente:
-vanno rigenerati o verificati nella gestione manuale, il cui collegamento alle assenze resta a Valerio.
+vanno rigenerati o verificati nella gestione manuale. L'integrazione successiva richiesta da Edoardo
+e descritta in [verifica-natale-assenze.md](verifica-natale-assenze.md): segnala le assegnazioni in conflitto,
+esclude gli assenti dai candidati e blocca il salvataggio manuale finche i conflitti non sono risolti.
 
 ## Installazione
 

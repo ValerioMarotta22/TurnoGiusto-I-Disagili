@@ -119,7 +119,7 @@ class QuotaPartTimeTest {
     void modificaManualeVerificaLaSolaAssegnazioneSostitutiva() throws Exception {
         var servizio = new ModificaPianoService(new PianoRepository() {
             @Override public List<AssegnazioneTurno> trovaConfinanti(LocalDate data) { return List.of(); }
-        }, dipendenti(), generatore(2)::verificaProposta);
+        }, dipendenti(), generatore(2)::verificaProposta, null, it.disagili.turnogiusto.support.AssenzeInMemoria.service());
         var nonValido = new PianoSettimanale(LUNEDI, List.of(turno(2, Ruolo.CAMERIERE, LUNEDI, 1, 2)));
         var valido = new PianoSettimanale(LUNEDI, List.of(turno(2, Ruolo.CAMERIERE, LUNEDI, 1, 3)));
         assertEquals(1, servizio.verifica(nonValido).violazioni().size());
