@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Prove con dati propri, ripuliti per ID; non usa le richieste inserite a mano dall'utente. */
 class GestioneRichiesteDatabaseTest extends DatabaseDisponibilitaSupport {
     private final LocalDateTime inizio = LocalDateTime.of(2027, 2, 1, 0, 0);
-    private final RichiestaAssenzaService service = new RichiestaAssenzaService();
+    private final RichiestaAssenzaService service = new RichiestaAssenzaService(new it.disagili.turnogiusto.repository.RichiestaAssenzaRepository(),
+            it.disagili.turnogiusto.support.OrologioTest.DICEMBRE_2026);
     private Utente titolare;
 
     @BeforeEach void creaValutatore() throws SQLException {
@@ -101,15 +102,55 @@ class GestioneRichiesteDatabaseTest extends DatabaseDisponibilitaSupport {
         assertTrue(new AssenzaService().disponibile(mario, inizio, inizio.plusDays(2)));
     }
 
-    @Test void richiesteApprovateORifiutateNonSiModificanoENonSiEliminano() throws Exception {
-        for (var esito : List.of(StatoRichiestaAssenza.APPROVATA, StatoRichiestaAssenza.RIFIUTATA)) {
-            int id = invia(TipoAssenza.FERIE);
-            new ValutazioneRichiesteService().valuta(titolare, id, esito, "Esito definitivo");
-            var prima = rileggi(id);
-            assertThrows(IllegalStateException.class, () -> service.modifica(io(), id, inizio.plusDays(3), inizio.plusDays(4), "Modifica"));
-            assertThrows(IllegalStateException.class, () -> service.elimina(io(), id));
-            assertEquals(prima, rileggi(id));
+    @Test void richiesteApprovateNonSiModificanoENonSiEliminano() throws Exception {
+        int id = invia(TipoAssenza.FERIE);
+        new ValutazioneRichiesteService().valuta(titolare, id, StatoRichiestaAssenza.APPROVATA, "Esito definitivo");
+        var prima = rileggi(id);
+        assertThrows(IllegalStateException.class, () -> service.modifica(io(), id, inizio.plusDays(3), inizio.plusDays(4), "Modifica"));
+        assertThrows(IllegalStateException.class, () -> service.elimina(io(), id));
+        assertEquals(prima, rileggi(id));
+    }
+
+    @Test void reinviaLaRifiutataInAttesaRipulendoLaVecchiaValutazione() throws Exception {
+        for (TipoAssenza tipo : List.of(TipoAssenza.FERIE, TipoAssenza.PERMESSO)) {
+            int id = invia(tipo);
+            var valutazione = new ValutazioneRichiesteService();
+            valutazione.valuta(titolare, id, StatoRichiestaAssenza.RIFIUTATA, "Periodo non disponibile");
+            var altro = new Utente(2, "altro", TipoUtente.DIPENDENTE, sara, "Sara Test", true);
+            assertThrows(IllegalStateException.class, () -> service.modifica(altro, id, inizio, inizio.plusDays(2), "Altrui"));
+            assertThrows(IllegalStateException.class, () -> service.elimina(altro, id));
+            service.modifica(io(), id, inizio.plusDays(3), inizio.plusDays(4), "Nuovo periodo");
+            var nuova = rileggi(id);
+            assertEquals(id, nuova.id());
+            assertEquals(tipo, nuova.tipo());
+            assertEquals(StatoRichiestaAssenza.IN_ATTESA, nuova.stato());
+            assertEquals("", nuova.notaValutazione());
+            assertEquals("Nuovo periodo", nuova.motivo());
+            try (Connection c = Database.getConnection(); PreparedStatement s = c.prepareStatement(
+                    "SELECT valutata_il, valutata_da FROM richiesta_assenza WHERE id = ?")) {
+                s.setInt(1, id);
+                try (ResultSet r = s.executeQuery()) {
+                    assertTrue(r.next());
+                    assertNull(r.getObject("valutata_il"));
+                    assertNull(r.getObject("valutata_da"));
+                }
+            }
+            assertTrue(new AssenzaService().trovaPerDipendente(mario, inizio, inizio.plusDays(5)).stream()
+                    .noneMatch(a -> a.tipo() == tipo && a.riferimentoId() == id));
+            valutazione.valuta(titolare, id, StatoRichiestaAssenza.APPROVATA, "Nuovo periodo approvato");
+            var assenza = new AssenzaService().trovaPerDipendente(mario, inizio, inizio.plusDays(5)).stream()
+                    .filter(a -> a.tipo() == tipo && a.riferimentoId() == id).findFirst().orElseThrow();
+            assertEquals(nuova.inizio(), assenza.inizio());
+            assertEquals(nuova.fine(), assenza.fine());
         }
+    }
+
+    @Test void eliminaLaRichiestaRifiutataSenzaCreareAssenze() throws Exception {
+        int id = invia(TipoAssenza.FERIE);
+        new ValutazioneRichiesteService().valuta(titolare, id, StatoRichiestaAssenza.RIFIUTATA, "No");
+        service.elimina(io(), id);
+        assertTrue(service.mieRichieste(io()).isEmpty());
+        assertTrue(new AssenzaService().disponibile(mario, inizio, inizio.plusDays(1)));
     }
 
     @Test void approvazioneTraLetturaEScritturaBloccaLaModificaSenzaAlterareLAssenza() throws Exception {
@@ -120,7 +161,7 @@ class GestioneRichiesteDatabaseTest extends DatabaseDisponibilitaSupport {
                 new ValutazioneRichiesteService().valuta(titolare, richiestaId, StatoRichiestaAssenza.APPROVATA, "OK");
                 return letta; // Lo schermo/service ha ancora la copia IN_ATTESA.
             }
-        });
+        }, it.disagili.turnogiusto.support.OrologioTest.DICEMBRE_2026);
         assertThrows(IllegalStateException.class, () -> conApprovazioneIntermedia.modifica(io(), id,
                 inizio.plusDays(3), inizio.plusDays(4), "Modifica tardiva"));
         assertEquals(StatoRichiestaAssenza.APPROVATA, rileggi(id).stato());

@@ -14,7 +14,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class ValutazioneRichiesteDatabaseTest extends DatabaseDisponibilitaSupport {
     private final LocalDateTime inizio = LocalDateTime.of(2027, 1, 11, 0, 0);
     private Utente titolare;
-    private final RichiestaAssenzaService invio = new RichiestaAssenzaService();
+    private final RichiestaAssenzaService invio = new RichiestaAssenzaService(new it.disagili.turnogiusto.repository.RichiestaAssenzaRepository(),
+            it.disagili.turnogiusto.support.OrologioTest.DICEMBRE_2026);
     private final ValutazioneRichiesteService valutazione = new ValutazioneRichiesteService();
 
     @BeforeEach void creaTitolare() throws SQLException {

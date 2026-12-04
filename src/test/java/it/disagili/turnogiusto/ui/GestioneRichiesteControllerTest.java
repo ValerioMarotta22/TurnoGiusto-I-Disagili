@@ -36,8 +36,8 @@ class GestioneRichiesteControllerTest {
             }
             @Override public void modifica(Utente u, int id, LocalDateTime da, LocalDateTime a, String motivo) {
                 RichiestaAssenza prima = archivio.get(id);
-                if (prima.stato() != StatoRichiestaAssenza.IN_ATTESA) throw new IllegalStateException("Richiesta non più in attesa.");
-                archivio.put(id, new RichiestaAssenza(id, 7, "Io", prima.tipo(), da, a, motivo, prima.stato(), ""));
+                if (prima.stato() == StatoRichiestaAssenza.APPROVATA) throw new IllegalStateException("Richiesta già approvata.");
+                archivio.put(id, new RichiestaAssenza(id, 7, "Io", prima.tipo(), da, a, motivo, StatoRichiestaAssenza.IN_ATTESA, ""));
             }
             @Override public void elimina(Utente u, int id) { eliminazioni++; archivio.remove(id); }
         };
@@ -97,13 +97,16 @@ class GestioneRichiesteControllerTest {
         });
     }
 
-    @Test void leRichiesteValutateNonHannoAzioniDiModificaOEliminazione() throws Exception {
+    @Test void soloLeApprovateNonHannoAzioniDiModificaOEliminazione() throws Exception {
         suJavaFx(() -> {
-            for (int indice : List.of(1, 2)) {
+            for (int indice : List.of(0, 1)) {
                 tabella().getSelectionModel().select(indice);
-                assertTrue(pulsante("modifica").isDisabled());
-                assertTrue(pulsante("elimina").isDisabled());
+                assertFalse(pulsante("modifica").isDisabled());
+                assertFalse(pulsante("elimina").isDisabled());
             }
+            tabella().getSelectionModel().select(2);
+            assertTrue(pulsante("modifica").isDisabled());
+            assertTrue(pulsante("elimina").isDisabled());
             return null;
         });
     }
@@ -120,7 +123,54 @@ class GestioneRichiesteControllerTest {
             archivio.put(1, richiesta(1, StatoRichiestaAssenza.APPROVATA));
             pulsante("invia").fire();
             assertEquals("Descrizione 1", archivio.get(1).motivo());
-            assertTrue(((Label) nodo("messaggio")).getText().contains("non più in attesa"));
+            assertTrue(((Label) nodo("messaggio")).getText().contains("già approvata"));
+            return null;
+        });
+    }
+
+    @Test void reinviaLaRifiutataConLoStessoIdInAttesa() throws Exception {
+        suJavaFx(() -> {
+            tabella().getSelectionModel().select(1);
+            pulsante("modifica").fire();
+            assertEquals("Reinvia richiesta", pulsante("invia").getText());
+            ((DatePicker) nodo("dal")).setValue(GIORNO.plusDays(3));
+            ((DatePicker) nodo("al")).setValue(GIORNO.plusDays(4));
+            ((TextArea) nodo("motivo")).setText("Motivi personali");
+            pulsante("invia").fire();
+            assertEquals(3, archivio.size());
+            assertEquals(StatoRichiestaAssenza.IN_ATTESA, archivio.get(2).stato());
+            assertTrue(((Label) nodo("messaggio")).getText().contains("#2 reinviata"));
+            return null;
+        });
+    }
+
+    @Test void laRifiutataSiPuoEliminareDopoConferma() throws Exception {
+        suJavaFx(() -> {
+            tabella().getSelectionModel().select(1);
+            conferma = true;
+            pulsante("elimina").fire();
+            assertEquals(Set.of(1, 3), archivio.keySet());
+            assertTrue(((Label) nodo("messaggio")).getText().contains("#2 eliminata"));
+            return null;
+        });
+    }
+
+    @Test void suggerimentiCompilanoIlMotivoCheRestaModificabileAncheNelReinvio() throws Exception {
+        suJavaFx(() -> {
+            for (int indice : List.of(0, 1)) {
+                tabella().getSelectionModel().select(indice);
+                pulsante("modifica").fire();
+                var contenitore = (javafx.scene.layout.FlowPane) nodo("motiviRapidi");
+                assertEquals(4, contenitore.getChildren().size());
+                for (var n : contenitore.getChildren()) {
+                    Button suggerimento = (Button) n;
+                    suggerimento.fire();
+                    assertEquals(suggerimento.getText(), ((TextArea) nodo("motivo")).getText());
+                }
+                ((TextArea) nodo("motivo")).setText("Testo personalizzato");
+                pulsante("invia").fire();
+                assertEquals("Testo personalizzato", archivio.get(indice + 1).motivo());
+            }
             return null;
         });
     }
@@ -140,6 +190,12 @@ class GestioneRichiesteControllerTest {
                 }
             }
             assertEquals(attesi.keySet(), visti);
+            for (var n : vista.lookupAll(".motivo-predefinito")) {
+                Button suggerimento = (Button) n;
+                var bordo = suggerimento.getBorder().getStrokes().getFirst();
+                assertEquals(javafx.scene.layout.BorderStrokeStyle.DASHED, bordo.getTopStyle());
+                assertTrue(bordo.getRadii().getTopLeftHorizontalRadius() > 0);
+            }
             assertTrue(pulsante("elimina").localToScene(pulsante("elimina").getBoundsInLocal()).getMaxY() <= scena.getHeight());
             var immagine = vista.snapshot(null, null);
             var copia = new java.awt.image.BufferedImage((int) immagine.getWidth(), (int) immagine.getHeight(),

@@ -62,10 +62,11 @@ public class RichiestaAssenzaRepository {
     }
 
     /** Il controllo nello stesso UPDATE protegge anche da un'approvazione arrivata nel frattempo. */
-    public boolean modificaSeInAttesa(RichiestaAssenza richiesta) throws SQLException {
+    public boolean modificaSeNonApprovata(RichiestaAssenza richiesta) throws SQLException {
         try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement("""
-                UPDATE richiesta_assenza SET inizio = ?, fine = ?, motivo = ?
-                WHERE id = ? AND dipendente_id = ? AND stato = 'IN_ATTESA'
+                UPDATE richiesta_assenza SET inizio = ?, fine = ?, motivo = ?, stato = 'IN_ATTESA',
+                    nota_valutazione = '', valutata_il = NULL, valutata_da = NULL
+                WHERE id = ? AND dipendente_id = ? AND stato IN ('IN_ATTESA', 'RIFIUTATA')
                 """)) {
             s.setTimestamp(1, Timestamp.valueOf(richiesta.inizio()));
             s.setTimestamp(2, Timestamp.valueOf(richiesta.fine()));
@@ -76,10 +77,11 @@ public class RichiestaAssenzaRepository {
         }
     }
 
-    /** Una richiesta gia valutata, o di un altro dipendente, non viene mai eliminata. */
-    public boolean eliminaSeInAttesa(int id, int dipendenteId) throws SQLException {
+    /** Solo una richiesta propria non ancora approvata puo essere eliminata. */
+    public boolean eliminaSeNonApprovata(int id, int dipendenteId) throws SQLException {
         try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement("""
-                DELETE FROM richiesta_assenza WHERE id = ? AND dipendente_id = ? AND stato = 'IN_ATTESA'
+                DELETE FROM richiesta_assenza
+                WHERE id = ? AND dipendente_id = ? AND stato IN ('IN_ATTESA', 'RIFIUTATA')
                 """)) {
             s.setInt(1, id);
             s.setInt(2, dipendenteId);

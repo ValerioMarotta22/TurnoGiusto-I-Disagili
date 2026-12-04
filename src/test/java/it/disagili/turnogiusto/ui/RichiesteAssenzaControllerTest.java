@@ -16,12 +16,39 @@ import static it.disagili.turnogiusto.ui.JavaFxTestSupport.suJavaFx;
 
 @ExtendWith(JavaFxTestSupport.class)
 class RichiesteAssenzaControllerTest {
+    @Test void unaDataPassataMostraErroreSenzaSalvareFerieOPermessi() throws Exception {
+        var service = new RichiestaAssenzaService(new RichiestaAssenzaRepository() {
+            @Override public int inserisci(RichiestaAssenza r) {
+                fail("Una data passata non deve arrivare alla scrittura");
+                return 0;
+            }
+            @Override public List<RichiestaAssenza> trovaPerDipendente(int id) { return List.of(); }
+        }, it.disagili.turnogiusto.support.OrologioTest.DICEMBRE_2026);
+        suJavaFx(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/ui/richieste-assenza-view.fxml"));
+            loader.setControllerFactory(c -> new RichiesteAssenzaController(service,
+                    new Utente(2, "io", TipoUtente.DIPENDENTE, 7, "Io", false)));
+            Parent vista = loader.load();
+            for (TipoAssenza tipo : List.of(TipoAssenza.FERIE, TipoAssenza.PERMESSO)) {
+                @SuppressWarnings("unchecked")
+                ComboBox<TipoAssenza> scelta = (ComboBox<TipoAssenza>) vista.lookup("#tipo");
+                scelta.setValue(tipo);
+                ((DatePicker) vista.lookup("#dal")).setValue(LocalDate.of(2026, 12, 3));
+                ((DatePicker) vista.lookup("#al")).setValue(LocalDate.of(2026, 12, 3));
+                ((Button) vista.lookup("#invia")).fire();
+                assertTrue(((Label) vista.lookup("#messaggio")).getText().contains("data passata"));
+                assertTrue(((TableView<?>) vista.lookup("#tabella")).getItems().isEmpty());
+            }
+            return null;
+        });
+    }
+
     @Test void ilFormInviaLeGiornateIncluseEMostraLaConferma() throws Exception {
         AtomicReference<RichiestaAssenza> salvata = new AtomicReference<>();
         var service = new RichiestaAssenzaService(new RichiestaAssenzaRepository() {
             @Override public int inserisci(RichiestaAssenza r) { salvata.set(r); return 12; }
             @Override public List<RichiestaAssenza> trovaPerDipendente(int id) { return List.of(); }
-        });
+        }, it.disagili.turnogiusto.support.OrologioTest.DICEMBRE_2026);
         suJavaFx(() -> {
             var loader = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/ui/richieste-assenza-view.fxml"));
             loader.setControllerFactory(c -> new RichiesteAssenzaController(service,

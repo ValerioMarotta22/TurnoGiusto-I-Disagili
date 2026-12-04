@@ -3,6 +3,7 @@ package it.disagili.turnogiusto.ui;
 import it.disagili.turnogiusto.model.*;
 import it.disagili.turnogiusto.service.*;
 import javafx.fxml.FXML;
+import javafx.event.ActionEvent;
 import javafx.scene.control.*;
 import java.sql.SQLException;
 import java.time.*;
@@ -81,7 +82,9 @@ public class RichiesteAssenzaController {
             } else {
                 id = inModifica.id();
                 service.modifica(utente, id, inizio, fine, motivo.getText());
-                esito = " modificata, ancora in attesa di valutazione.";
+                esito = inModifica.stato() == StatoRichiestaAssenza.RIFIUTATA
+                        ? " reinviata, tornata in attesa di valutazione."
+                        : " modificata, ancora in attesa di valutazione.";
             }
             onAnnullaModifica();
             boolean aggiornato = carica();
@@ -108,7 +111,7 @@ public class RichiesteAssenzaController {
         oraFine.setText(scelta.fine().format(DateTimeFormatter.ofPattern("HH:mm")));
         motivo.setText(scelta.motivo());
         statoModulo.setText("Modifica richiesta #" + scelta.id() + ": aggiorna descrizione e periodo.");
-        invia.setText("Salva modifiche");
+        invia.setText(scelta.stato() == StatoRichiestaAssenza.RIFIUTATA ? "Reinvia richiesta" : "Salva modifiche");
         aggiornaAzioni();
     }
 
@@ -144,7 +147,7 @@ public class RichiesteAssenzaController {
     private boolean modificabile(RichiestaAssenza richiesta) {
         return Autorizzazioni.consentita(utente, Funzione.LE_MIE_RICHIESTE)
                 && richiesta != null && richiesta.dipendenteId() == utente.dipendenteId()
-                && richiesta.stato() == StatoRichiestaAssenza.IN_ATTESA;
+                && richiesta.stato() != StatoRichiestaAssenza.APPROVATA;
     }
 
     private void aggiornaAzioni() {
@@ -159,8 +162,15 @@ public class RichiesteAssenzaController {
         RichiestaAssenza scelta = tabella.getSelectionModel().getSelectedItem();
         Alert conferma = new Alert(Alert.AlertType.CONFIRMATION,
                 "Eliminare la richiesta #" + scelta.id() + "?", ButtonType.OK, ButtonType.CANCEL);
-        conferma.setHeaderText("Elimina richiesta in attesa");
+        conferma.setHeaderText("Elimina richiesta " + scelta.stato().toString().toLowerCase(java.util.Locale.ITALIAN));
         return conferma.showAndWait().filter(r -> r == ButtonType.OK).isPresent();
+    }
+
+    /** Il suggerimento compila il campo, che resta liberamente modificabile. */
+    @FXML private void onMotivoPredefinito(ActionEvent evento) {
+        if (evento.getSource() instanceof Button suggerimento) {
+            motivo.setText(suggerimento.getText());
+        }
     }
 
     @FXML private void onAggiorna() {

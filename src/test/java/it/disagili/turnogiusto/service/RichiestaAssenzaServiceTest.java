@@ -17,7 +17,7 @@ class RichiestaAssenzaServiceTest {
         @Override public List<RichiestaAssenza> trovaPerDipendente(int id) {
             return salvate.stream().filter(r -> r.dipendenteId() == id).toList();
         }
-    });
+    }, it.disagili.turnogiusto.support.OrologioTest.DICEMBRE_2026);
 
     @Test void inviaInAttesaConIdentitaDellaSessioneELeggeSoloLeProprie() throws Exception {
         assertEquals(42, service.invia(io, TipoAssenza.FERIE, inizio, inizio.plusDays(2), "Vacanza"));

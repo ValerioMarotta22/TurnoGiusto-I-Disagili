@@ -7,6 +7,7 @@
 3. `feature/edoardo-us11-valutazione`: basato su US10, valutazione del titolare e registrazione atomica dell'assenza.
 4. `feature/edoardo-natale-assenze-modifica-piano`: filtro delle assenze e verifiche nella modifica manuale.
 5. `feature/edoardo-gestione-richieste-pendenti`: modifica/eliminazione delle richieste in attesa e colori dello stato.
+6. `feature/edoardo-reinvio-richieste-motivi`: reinvio/eliminazione delle rifiutate, date non passate e motivi rapidi.
 
 I branch sono dipendenti: integrare nell'ordine indicato. Nessuna modifica diretta a `main`.
 
@@ -23,26 +24,34 @@ La conferma include l'ID salvato. Una richiesta appena inviata e `IN_ATTESA` e n
 Il modello distingue le richieste dalle assenze effettive e non tratta documentazione medica.
 Non sono introdotti conteggi di giorni residui, regole di preavviso o notifiche esterne, non specificati nelle storie fornite.
 
-### Modifica, eliminazione e colori (estensione del 2 dicembre 2026)
+### Modifica, reinvio, eliminazione e motivi rapidi
 
-Branch `feature/edoardo-gestione-richieste-pendenti`, basato su `feature/edoardo-natale-assenze-modifica-piano`.
+Estensione aggiornata il 4 dicembre 2026 sul branch `feature/edoardo-reinvio-richieste-motivi`.
 
 - Selezionare una propria richiesta **In attesa** e premere **Modifica richiesta**: il modulo si riempie
   con descrizione e periodo salvati. **Salva modifiche** aggiorna la stessa richiesta; **Annulla modifica**
   torna al nuovo invio senza scrivere. Per i permessi si possono cambiare anche gli orari. Il tipo resta invariato.
-- **Elimina richiesta** chiede conferma e rimuove soltanto la propria richiesta ancora in attesa.
-- Approvate e rifiutate restano consultabili, senza azioni di modifica o eliminazione.
+- Una richiesta **Rifiutata** si puo modificare allo stesso modo: **Reinvia richiesta** la riporta **In attesa**,
+  con lo stesso ID, descrizione e periodo aggiornati. La vecchia nota e i dati della valutazione vengono azzerati.
+- **Elimina richiesta** chiede conferma e rimuove una propria richiesta **In attesa** o **Rifiutata**.
+- Solo le **Approvate** sono bloccate per modifica ed eliminazione.
+- Invio, modifica e reinvio rifiutano una data iniziale precedente a oggi, per ferie e permessi.
+  Oggi e ammesso: il controllo riguarda il giorno, non l'ora. Il service usa un `Clock`, fissato nei test.
+- I pulsanti **Motivi personali**, **Impegni familiari**, **Appuntamento personale** e **Necessita organizzative**
+  compilano il campo motivo. Il testo resta modificabile liberamente. I pulsanti hanno angoli arrotondati
+  e bordo esterno tratteggiato.
 - Nella tabella del dipendente la cella dello stato e gialla per **In attesa**, rossa per **Rifiutata**,
   verde per **Approvata**. Il testo dello stato resta sempre visibile.
 
-Il repository include ID, proprietario e stato `IN_ATTESA` nelle condizioni di UPDATE/DELETE.
-Se il titolare valuta la richiesta dopo la lettura del dipendente ma prima della scrittura, l'operazione
-non modifica la richiesta valutata ne l'eventuale assenza. Le validazioni di descrizione e periodo sono
+Il repository include ID, proprietario e stato `IN_ATTESA`/`RIFIUTATA` nelle condizioni di UPDATE/DELETE.
+Se il titolare approva la richiesta dopo la lettura del dipendente ma prima della scrittura, l'operazione
+non modifica la richiesta approvata ne l'eventuale assenza. Le validazioni di descrizione e periodo sono
 le stesse dell'invio. Non servono nuove migrazioni.
 
 Le due prove manuali del 5-8 ottobre 2026 (richieste 25 e 26) e la sola assenza collegata (16) sono state
 rimosse dal database locale su richiesta dell'utente, con una transazione e verifica successiva.
 La pulizia e stata un'operazione puntuale: non viene rieseguita dall'app o dalle migrazioni.
+Il 4 dicembre e stata rimossa anche la successiva prova del 3 dicembre (richiesta 49 e sola assenza collegata 28).
 
 ## US11
 
@@ -53,7 +62,8 @@ I permessi sono controllati anche nei service, non soltanto nel menu.
 
 `ValutazioneRichiesteService` apre una transazione e blocca la richiesta con `SELECT ... FOR UPDATE`.
 Aggiorna esito, autore e data della valutazione. Solo se approvata registra l'assenza sulla stessa connessione.
-Se una scrittura fallisce, il rollback annulla entrambe. Una richiesta gia valutata non puo essere valutata nuovamente.
+Se una scrittura fallisce, il rollback annulla entrambe. Il titolare valuta soltanto richieste in attesa;
+una rifiutata puo essere valutata di nuovo dopo il reinvio del dipendente.
 Il rifiuto non registra assenze. Non vengono modificati i file o i flussi delle storie mediche e del caposala.
 
 Il generatore legge le assenze ad ogni nuova generazione, anche nell'ottimizzazione dei posti scoperti.
@@ -83,7 +93,8 @@ mvn test '-Dtest=RichiestaAssenzaDatabaseTest,ValutazioneRichiesteDatabaseTest,G
 
 Le prove JDBC verificano persistenza, isolamento, approvazione/rifiuto, rollback dopo entrambe le scritture,
 approvazioni concorrenti e percorso completo fino al generatore. Creano dati propri e li eliminano per ID.
-Le prove di gestione verificano anche modifica/eliminazione, protezione delle richieste altrui o gia valutate,
-approvazione tra lettura e scrittura, conferma di eliminazione e rendering effettivo dei tre colori in JavaFX.
-Verifica completa eseguita il 2 dicembre 2026 con `mvn test`: 420 test, zero errori, zero fallimenti e zero saltati.
+Le prove di gestione verificano anche modifica/reinvio/eliminazione, protezione delle richieste altrui o approvate,
+approvazione tra lettura e scrittura, azzeramento della vecchia valutazione, date passate e cambio giorno nel fuso locale,
+conferma di eliminazione, motivi rapidi e rendering effettivo di colori e bordi in JavaFX.
+Verifica completa del 4 dicembre 2026 con `mvn test`: 430 test, zero fallimenti, errori o test saltati.
 Per il contratto condiviso con Antonio e Valerio, vedere [integrazione-assenze.md](integrazione-assenze.md).
