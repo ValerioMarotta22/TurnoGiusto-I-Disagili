@@ -98,3 +98,10 @@ approvazione tra lettura e scrittura, azzeramento della vecchia valutazione, dat
 conferma di eliminazione, motivi rapidi e rendering effettivo di colori e bordi in JavaFX.
 Verifica completa del 4 dicembre 2026 con `mvn test`: 430 test, zero fallimenti, errori o test saltati.
 Per il contratto condiviso con Antonio e Valerio, vedere [integrazione-assenze.md](integrazione-assenze.md).
+
+Verifica del 5 dicembre 2026 sul branch `test/edoardo-reinvio-assenze-pianificazione`:
+10 prove di `GestioneRichiesteDatabaseTest` superate. Per ferie e permessi notturni,
+il reinvio ricompare una sola volta al titolare in attesa con le nuove date.
+Dopo l'approvazione il vecchio giorno torna utilizzabile, il nuovo periodo e escluso
+da generatore e candidati manuali, e una bozza precedente incompatibile non si salva.
+I dati di prova vengono rimossi per ID; non occorrono modifiche al codice di produzione.

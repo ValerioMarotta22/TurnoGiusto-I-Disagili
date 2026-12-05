@@ -153,6 +153,76 @@ class GestioneRichiesteDatabaseTest extends DatabaseDisponibilitaSupport {
         assertTrue(new AssenzaService().disponibile(mario, inizio, inizio.plusDays(1)));
     }
 
+    @Test void ferieReinviateAggiornanoTitolareGeneratoreEModificaManuale() throws Exception {
+        verificaReinvioNellaPianificazione(TipoAssenza.FERIE);
+    }
+
+    @Test void permessoReinviatoAggiornaTitolareGeneratoreEModificaManuale() throws Exception {
+        verificaReinvioNellaPianificazione(TipoAssenza.PERMESSO);
+    }
+
+    private void verificaReinvioNellaPianificazione(TipoAssenza tipo) throws Exception {
+        int id = invia(tipo);
+        var valutazione = new ValutazioneRichiesteService();
+        valutazione.valuta(titolare, id, StatoRichiestaAssenza.RIFIUTATA, "Cambiare periodo");
+        var nuovoInizio = inizio.plusDays(3).plusHours(tipo == TipoAssenza.PERMESSO ? 23 : 0);
+        var nuovaFine = inizio.plusDays(4).plusHours(tipo == TipoAssenza.PERMESSO ? 1 : 0);
+        service.modifica(io(), id, nuovoInizio, nuovaFine, "Periodo corretto");
+        // E' la stessa lettura usata dalla schermata del titolare, dopo Aggiorna.
+        var daValutare = valutazione.richieste(titolare).stream().filter(r -> r.id() == id).toList();
+        assertEquals(1, daValutare.size());
+        assertEquals(StatoRichiestaAssenza.IN_ATTESA, daValutare.getFirst().stato());
+        assertEquals(nuovoInizio, daValutare.getFirst().inizio());
+        assertEquals(nuovaFine, daValutare.getFirst().fine());
+
+        var lunedi = inizio.toLocalDate();
+        var persona = new DipendenteRepository().trovaTutti(lunedi).stream()
+                .filter(d -> d.getId() == mario).findFirst().orElseThrow();
+        var persone = new DipendenteRepository() {
+            @Override public List<Dipendente> trovaTutti(java.time.LocalDate data) { return List.of(persona); }
+        };
+        var generatore = new GenerazioneTurniService(new FabbisognoRepository() {
+            @Override public List<Fabbisogno> trovaTutti() {
+                return List.of(new Fabbisogno(Ruolo.CAMERIERE, TipoGiorno.FESTIVO, Servizio.CENA, 1));
+            }
+        }, persone, new DisponibilitaRepository(), new it.disagili.turnogiusto.service.vincoli.VerificatoreVincoliUS07());
+        var festivi = Set.of(lunedi, lunedi.plusDays(3), lunedi.plusDays(4));
+        var prima = generatore.generaPerRuolo(lunedi, festivi, List.of()).piano();
+        assertEquals(0, prima.postiScoperti(), "Una richiesta ancora in attesa non blocca il piano");
+
+        valutazione.valuta(titolare, id, StatoRichiestaAssenza.APPROVATA, "OK");
+        var dopo = generatore.generaPerRuolo(lunedi, festivi, List.of());
+        assertTrue(dopo.violazioni().isEmpty());
+        assertEquals(1, dopo.piano().postiScoperti());
+        for (Turno turno : dopo.piano().turni()) {
+            assertEquals(turno.inizio().toLocalDate().equals(lunedi.plusDays(3)) ? 0 : 1,
+                    turno.assegnazioni().size(), "Vecchio giorno libero; nuova assenza rispettata anche a mezzanotte");
+        }
+
+        var salvati = new ArrayList<PianoSettimanale>();
+        var manuale = new ModificaPianoService(new PianoRepository() {
+            @Override public List<AssegnazioneTurno> trovaConfinanti(java.time.LocalDate data) { return List.of(); }
+            @Override public void salva(PianoSettimanale piano) { salvati.add(piano); }
+        }, persone, generatore::verificaProposta, generatore);
+        var vuoto = new PianoSettimanale(lunedi, prima.turni().stream().map(t -> new Turno(
+                t.servizio(), t.ruolo(), t.inizio(), t.fine(), t.postiRichiesti(), List.of())).toList());
+        for (Turno turno : vuoto.turni()) {
+            if (turno.inizio().toLocalDate().equals(lunedi.plusDays(3))) {
+                assertTrue(manuale.candidati(vuoto, turno).isEmpty());
+                assertThrows(ModificaPianoException.class, () -> manuale.assegnaAlPostoScoperto(vuoto, turno, mario));
+            } else {
+                assertEquals(List.of(mario), manuale.candidati(vuoto, turno).stream().map(Dipendente::getId).toList());
+                var assegnato = manuale.assegnaAlPostoScoperto(vuoto, turno, mario);
+                assertEquals(1, assegnato.piano().assegnazioni().size());
+                assertTrue(generatore.verificaProposta(assegnato.piano(), List.of()).isEmpty());
+            }
+        }
+        assertThrows(IllegalStateException.class, () -> manuale.salva(prima), "Anche una bozza vecchia deve rileggere l'assenza");
+        assertTrue(salvati.isEmpty());
+        manuale.salva(dopo.piano());
+        assertEquals(List.of(dopo.piano()), salvati);
+    }
+
     @Test void approvazioneTraLetturaEScritturaBloccaLaModificaSenzaAlterareLAssenza() throws Exception {
         int id = invia(TipoAssenza.FERIE);
         var conApprovazioneIntermedia = new RichiestaAssenzaService(new RichiestaAssenzaRepository() {
