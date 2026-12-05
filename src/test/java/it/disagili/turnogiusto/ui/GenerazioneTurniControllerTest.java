@@ -468,6 +468,8 @@ class GenerazioneTurniControllerTest {
         Set<LocalDate> festiviSalvati;
         boolean giaPresente;
 
+        @Override public List<AssegnazioneTurno> trovaConfinanti(LocalDate lunedi) { return List.of(); }
+
         @Override public java.util.Optional<PianoSettimanale> trova(LocalDate lunedi) {
             return giaPresente ? java.util.Optional.of(new PianoSettimanale(lunedi, List.of())) : java.util.Optional.empty();
         }
@@ -543,12 +545,81 @@ class GenerazioneTurniControllerTest {
 
     private FXMLLoader carica(GenerazioneTurniService servizio) throws Exception {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("generazione-turni-view.fxml"));
-        loader.setControllerFactory(classe -> new GenerazioneTurniController(servizio));
+        loader.setControllerFactory(classe -> new GenerazioneTurniController(servizio, new PianiFinti()));
         Parent radice = loader.load();
         // Con una Scene JavaFX applica gli stili e crea le celle della tabella.
         new Scene(radice, 900, 720);
         radice.applyCss();
         return loader;
+    }
+
+    @Test
+    void avvisoAssunzioniRestaAccantoAllaBozzaAncheDopoIlSalvataggioESiAzzeraAllaGenerazioneSuccessiva() throws Exception {
+        CountDownLatch mostrato = new CountDownLatch(1);
+        CountDownLatch rigenerato = new CountDownLatch(1);
+        var confinante = new AssegnazioneTurno(8, LUNEDI.minusDays(1).atTime(18, 0), LUNEDI.atStartOfDay());
+        PianiFinti piani = new PianiFinti() {
+            @Override public List<AssegnazioneTurno> trovaConfinanti(LocalDate data) { return List.of(confinante); }
+        };
+        var servizio = new GenerazioneTurniService() {
+            int chiamate;
+            @Override public Esito generaPerRuolo(LocalDate data, Set<LocalDate> festivi, List<AssegnazioneTurno> confinanti) {
+                assertEquals(List.of(confinante), confinanti);
+                if (++chiamate > 1) return new Esito(new PianoSettimanale(data, List.of()), Map.of(), true, List.of());
+                var t = new Turno(Servizio.CENA, Ruolo.CAMERIERE, data.atTime(18, 0), data.plusDays(1).atTime(0, 30), 3, List.of());
+                return new Esito(new PianoSettimanale(data, List.of(t)), Map.of(), true, List.of(), List.of(
+                        new it.disagili.turnogiusto.model.SuggerimentoAssunzione(Ruolo.CAMERIERE, 1, 1),
+                        new it.disagili.turnogiusto.model.SuggerimentoAssunzione(Ruolo.LAVAPIATTI, 0, 1)), List.of());
+            }
+        };
+        FXMLLoader loader = suJavaFx(() -> {
+            FXMLLoader schermata = new FXMLLoader(getClass().getResource("generazione-turni-view.fxml"));
+            schermata.setControllerFactory(c -> new GenerazioneTurniController(servizio, piani));
+            Parent vista = schermata.load();
+            new Scene(vista, 1000, 700);
+            campoData(schermata).setValue(LUNEDI);
+            messaggio(schermata).textProperty().addListener((o, prima, dopo) -> {
+                if (dopo.startsWith("Bozza dal")) {
+                    if (mostrato.getCount() > 0) mostrato.countDown(); else rigenerato.countDown();
+                }
+            });
+            genera(schermata).fire();
+            return schermata;
+        });
+        assertTrue(mostrato.await(5, TimeUnit.SECONDS));
+        suJavaFx(() -> {
+            Parent vista = loader.getRoot();
+            vista.applyCss();
+            vista.layout();
+            Node avviso = vista.lookup("#avvisoCopertura");
+            Label dettagli = (Label) vista.lookup("#dettagliCopertura");
+            assertTrue(avviso.isVisible() && avviso.isManaged());
+            assertTrue(dettagli.getText().contains("Copertura impossibile"));
+            assertTrue(dettagli.getText().contains("2 camerieri: 1 full-time da 40 h/settimana e 1 part-time da 20"));
+            assertTrue(dettagli.getText().contains("1 lavapiatti"));
+            assertTrue(tabella(vista).getHeight() > 100, "La tabella deve restare utilizzabile");
+            Button salva = (Button) vista.lookup("#salvaBozza");
+            assertFalse(salva.isDisabled());
+            salva.fire();
+            assertNotNull(piani.salvato);
+            assertEquals(3, piani.salvato.postiScoperti());
+            assertTrue(avviso.isVisible(), "Il salvataggio non nasconde il problema di organico");
+            var immagine = vista.snapshot(null, null);
+            var copia = new java.awt.image.BufferedImage((int) immagine.getWidth(), (int) immagine.getHeight(),
+                    java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < copia.getHeight(); y++) for (int x = 0; x < copia.getWidth(); x++)
+                copia.setRGB(x, y, immagine.getPixelReader().getArgb(x, y));
+            javax.imageio.ImageIO.write(copia, "png", new java.io.File("target/generazione-assunzioni.png"));
+            genera(loader).fire();
+            return null;
+        });
+        assertTrue(rigenerato.await(5, TimeUnit.SECONDS));
+        suJavaFx(() -> {
+            Node avviso = ((Parent) loader.getRoot()).lookup("#avvisoCopertura");
+            assertFalse(avviso.isVisible());
+            assertFalse(avviso.isManaged());
+            return null;
+        });
     }
 
     private DatePicker campoData(FXMLLoader loader) {

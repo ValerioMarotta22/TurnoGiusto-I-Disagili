@@ -86,6 +86,11 @@ class NataleSimulazioneDatabaseTest {
                 riga.append(" | ").append(ruolo).append(": ").append(scoperti);
             }
             rapporto.add(riga.toString());
+            assertTrue(esito.problemiCopertura().isEmpty());
+            Set<Ruolo> scoperti = EnumSet.noneOf(Ruolo.class);
+            for (Turno turno : piano.turni()) if (turno.postiScoperti() > 0) scoperti.add(turno.ruolo());
+            assertEquals(scoperti, new HashSet<>(esito.assunzioni().stream().map(SuggerimentoAssunzione::ruolo).toList()));
+            for (var assunzione : esito.assunzioni()) rapporto.add("  " + assunzione.descrizione());
 
             var modifica = new ModificaPianoService(new PianoRepository() {
                 @Override public List<AssegnazioneTurno> trovaConfinanti(LocalDate data) { return confinanti; }

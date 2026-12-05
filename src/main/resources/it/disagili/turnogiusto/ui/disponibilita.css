@@ -21,6 +21,9 @@
 }
 .stato { -fx-padding: 10; -fx-background-color: #e8eff7; -fx-text-fill: #17345c; }
 .errore { -fx-background-color: #fce8e6; -fx-text-fill: #9c2424; }
+.avviso-copertura { -fx-background-color: #fce8e6; -fx-border-color: #c94d48; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 3; }
+.avviso-copertura > .viewport { -fx-background-color: #fce8e6; }
+.dettagli-copertura { -fx-text-fill: #9c2424; -fx-padding: 8; }
 .table-cell { -fx-padding: 10; -fx-alignment: CENTER-LEFT; }
 .list-cell { -fx-padding: 10; }
 /* Stato delle richieste nella pagina del dipendente; testo leggibile anche sulla riga selezionata. */

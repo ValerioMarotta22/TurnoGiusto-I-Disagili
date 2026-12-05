@@ -14,6 +14,7 @@ import it.disagili.turnogiusto.model.Servizio;
 import it.disagili.turnogiusto.model.TipoContratto;
 import it.disagili.turnogiusto.model.TipoGiorno;
 import it.disagili.turnogiusto.model.Turno;
+import it.disagili.turnogiusto.model.SuggerimentoAssunzione;
 import it.disagili.turnogiusto.repository.DipendenteRepository;
 import it.disagili.turnogiusto.repository.DisponibilitaRepository;
 import it.disagili.turnogiusto.repository.FabbisognoRepository;
@@ -76,10 +77,18 @@ public class GenerazioneTurniService {
 
     /** Restituisce il piano e i dati necessari per mostrarlo, compreso lo stato della verifica. */
     public record Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
-                        boolean controlloEseguito, List<String> violazioni) {
+                        boolean controlloEseguito, List<String> violazioni,
+                        List<SuggerimentoAssunzione> assunzioni, List<String> problemiCopertura) {
+        // Compatibilita con i chiamanti e i test delle altre user story.
+        public Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
+                     boolean controlloEseguito, List<String> violazioni) {
+            this(piano, nomiDipendenti, controlloEseguito, violazioni, List.of(), List.of());
+        }
         public Esito {
             nomiDipendenti = Map.copyOf(nomiDipendenti);
             violazioni = List.copyOf(violazioni);
+            assunzioni = List.copyOf(assunzioni);
+            problemiCopertura = List.copyOf(problemiCopertura);
         }
     }
 
@@ -167,6 +176,8 @@ public class GenerazioneTurniService {
         }
 
         PianoSettimanale piano = new PianoSettimanale(lunedi, turni);
+        List<SuggerimentoAssunzione> assunzioni = List.of();
+        List<String> problemiCopertura = List.of();
         if (piano.postiScoperti() > 0) {
             List<List<Integer>> candidati = new ArrayList<>();
             for (Turno turno : turni) {
@@ -191,9 +202,15 @@ public class GenerazioneTurniService {
                 }
                 return verificatore == null || verifica(tentativo, storico, dati.contratti()).isEmpty();
             }).ottimizza(piano);
+            if (piano.postiScoperti() > 0 && verificatore instanceof VerificatoreVincoliUS07 us07) {
+                var analisi = new AnalisiCoperturaService(us07).analizza(piano, candidati, dati.contratti(), storico);
+                piano = analisi.piano();
+                assunzioni = analisi.assunzioni();
+                problemiCopertura = analisi.problemi();
+            }
         }
         List<String> violazioni = verificatore == null ? List.of() : verifica(piano, storico, dati.contratti());
-        return new Esito(piano, dati.nomi(), verificatore != null, violazioni);
+        return new Esito(piano, dati.nomi(), verificatore != null, violazioni, assunzioni, problemiCopertura);
     }
 
     /** Verifica il piano completo risultante da una modifica, con i contratti riletti dal database. */
