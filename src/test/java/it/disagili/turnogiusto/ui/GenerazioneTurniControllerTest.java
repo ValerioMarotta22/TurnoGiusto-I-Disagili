@@ -369,6 +369,16 @@ class GenerazioneTurniControllerTest {
 
     /** Controlla il colore applicato da JavaFX alla cella che mostra il numero. */
     private void verificaColoreDellaCella(TreeTableView<?> tabella, TreeTableColumn<?, ?> colonna, int numero, Color sfondo) {
+        // Le righe sono virtualizzate: con il riquadro di avviso la domenica puo essere fuori vista.
+        // Portiamo sullo schermo la riga da controllare, come farebbe il titolare scorrendo la tabella.
+        for (int riga = 0; riga < tabella.getExpandedItemCount(); riga++) {
+            if (Integer.valueOf(numero).equals(colonna.getCellData(riga))) {
+                tabella.scrollTo(riga);
+                tabella.applyCss();
+                tabella.layout();
+                break;
+            }
+        }
         for (Node nodo : tabella.lookupAll(".tree-table-cell")) {
             if (nodo instanceof TreeTableCell<?, ?> cella && cella.getTableColumn() == colonna
                     && !cella.isEmpty() && Integer.valueOf(numero).equals(cella.getItem())) {
@@ -598,6 +608,8 @@ class GenerazioneTurniControllerTest {
             assertTrue(dettagli.getText().contains("2 camerieri: 1 full-time da 40 h/settimana e 1 part-time da 20"));
             assertTrue(dettagli.getText().contains("1 lavapiatti"));
             assertTrue(tabella(vista).getHeight() > 100, "La tabella deve restare utilizzabile");
+            Label orari = (Label) vista.lookup("#orarioPranzo");
+            assertTrue(orari.getHeight() >= orari.prefHeight(orari.getWidth()), "Gli orari dei ruoli devono restare leggibili");
             Button salva = (Button) vista.lookup("#salvaBozza");
             assertFalse(salva.isDisabled());
             salva.fire();

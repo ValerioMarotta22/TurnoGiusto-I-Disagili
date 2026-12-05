@@ -81,3 +81,9 @@ Il reinvio delle ferie e dei permessi e verificato separatamente da
 `GestioneRichiesteDatabaseTest`: le nuove date ricompaiono al titolare in attesa;
 dopo l'approvazione sono applicate da generatore, candidati e salvataggio manuale.
 Le prove JDBC creano dati propri e li eliminano per ID.
+
+Verifica finale del 5 dicembre 2026: `mvn clean verify` completato con successo,
+444 test eseguiti, zero fallimenti, zero errori e zero test saltati. La compilazione
+da zero comprende tutte le prove precedenti e nuove, MySQL, JavaFX e creazione del JAR.
+Controllata anche l'immagine della schermata a 1000x700: orari completi, avviso
+scorrevole, tabella e pulsante di salvataggio rimangono utilizzabili.

@@ -12,14 +12,15 @@ La simulazione legge anagrafiche, contratti, disponibilita, fabbisogni, assenze 
 dal database locale. Le ferie e i permessi aggiuntivi sono simulati in memoria: non vengono salvati
 ne richieste, ne assenze, ne piani. Per ogni ruolo si usa come esempio il full-time con ID minore.
 
-Risultati sui dati locali del 1 dicembre 2026; i valori sono posti/servizi rimasti scoperti:
+Risultati aggiornati sui dati locali del 5 dicembre 2026, con l'analisi completa di US06A;
+i valori sono posti/servizi rimasti scoperti:
 
 | Scenario | Cuochi | Aiuto cuochi | Camerieri | Lavapiatti |
 |---|---:|---:|---:|---:|
 | Situazione iniziale | 0 | 0 | 0 | 0 |
 | Un cuoco in ferie giovedi/venerdi | 0 | 0 | 0 | 0 |
 | Un aiuto cuoco in ferie giovedi/venerdi | 0 | 0 | 0 | 0 |
-| Un cameriere in ferie giovedi/venerdi | 0 | 0 | 1 | 0 |
+| Un cameriere in ferie giovedi/venerdi | 0 | 0 | 0 | 0 |
 | Un lavapiatti in ferie giovedi/venerdi | 0 | 0 | 0 | 2 |
 | Un permesso 23:45-00:15 per una persona di ogni ruolo | 0 | 0 | 0 | 1 |
 | Una persona di ogni ruolo in ferie tutta la settimana | 3 | 0 | 6 | 5 |
@@ -28,7 +29,17 @@ In tutti gli scenari: nessun dipendente assegnato a un ruolo diverso dal proprio
 sovrapposta alle assenze, invariati orari e fabbisogni delle righe, nessuna violazione US07 nei piani generati.
 Le sostituzioni manuali cambiano solo il posto selezionato: le altre righe restano identiche.
 Quando non esiste un sostituto idoneo, la scopertura resta visibile; non viene coperta con un ruolo sbagliato.
-Questi risultati descrivono il generatore sui dati locali, non dimostrano l'ottimalita globale della copertura.
+L'analisi completa recupera il posto del cameriere che prima restava scoperto giovedi/venerdi,
+redistribuendo l'organico senza assunzioni. Quando la copertura completa e impossibile,
+la bozza parziale non e presentata come il massimo matematico dei posti copribili.
+Le [assunzioni minime](US06A-assunzioni-minime.md) consigliate sui dati attuali sono:
+
+- Lavapiatti in ferie giovedi/venerdi: 1 lavapiatti part-time da 20 ore.
+- Permesso notturno per una persona per ruolo: 1 lavapiatti part-time da 20 ore.
+- Ferie tutta la settimana per una persona per ruolo: 1 cuoco part-time da 20 ore,
+  1 cameriere full-time da 40 ore e 1 lavapiatti full-time da 40 ore.
+
+Le assunzioni sono simulate in memoria, con disponibilita sui servizi necessari.
 Come prima, le sostituzioni manuali possono produrre avvisi US07: il titolare li vede e decide; le assenze sono invece bloccanti.
 
 ## Uso della schermata
@@ -56,5 +67,5 @@ Le altre prove verificano filtro per tutti i ruoli, permessi orari, mezzanotte, 
 blocco del salvataggio, conservazione dei festivi, cambio settimana, errori di lettura e sportello JavaFX.
 La verifica grafica usa anche le dimensioni normali dell'app (1000x700), controllando che **Salva piano** resti visibile.
 
-Verifica completa eseguita con `mvn test` il 1 dicembre 2026: 407 test, zero fallimenti,
-zero errori e zero test saltati, inclusi MySQL e JavaFX.
+Verifica completa aggiornata con `mvn clean verify` il 5 dicembre 2026: 444 test,
+zero fallimenti, zero errori e zero test saltati, inclusi MySQL e JavaFX.

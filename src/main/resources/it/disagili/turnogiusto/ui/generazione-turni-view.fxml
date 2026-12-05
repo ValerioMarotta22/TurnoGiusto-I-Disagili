@@ -13,7 +13,7 @@
     </padding>
 
     <Label text="Genera piano settimanale" styleClass="titolo"/>
-    <VBox fx:id="impostazioni" spacing="10">
+    <VBox fx:id="impostazioni" spacing="10" minHeight="-Infinity">
         <HBox spacing="10" alignment="CENTER_LEFT">
             <Label text="Lunedì della settimana"/>
             <DatePicker fx:id="settimana" editable="false" prefWidth="145" accessibleText="Lunedì della settimana"/>
