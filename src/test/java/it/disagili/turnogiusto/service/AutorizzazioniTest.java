@@ -29,17 +29,17 @@ class AutorizzazioniTest {
     @Test
     void ilTitolareGestisceTuttoTranneLePagineDelDipendente() {
         assertEquals(EnumSet.of(Funzione.GESTIONE_DIPENDENTI, Funzione.DISPONIBILITA_PART_TIME, Funzione.FABBISOGNO,
-                Funzione.GENERA_PIANO, Funzione.MODIFICA_PIANO), consentite(TITOLARE));
+                Funzione.GENERA_PIANO, Funzione.MODIFICA_PIANO, Funzione.VALUTA_RICHIESTE), consentite(TITOLARE));
     }
 
     @Test
     void ilDipendentePartTimeVedeISuoiTurniELeSueDisponibilitaSoltanto() {
-        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_DISPONIBILITA), consentite(PART_TIME));
+        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_DISPONIBILITA, Funzione.LE_MIE_RICHIESTE), consentite(PART_TIME));
     }
 
     @Test
     void ilDipendenteATempoPienoVedeSoloITuoiTurni() {
-        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI), consentite(TEMPO_PIENO));
+        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_RICHIESTE), consentite(TEMPO_PIENO));
     }
 
     @Test

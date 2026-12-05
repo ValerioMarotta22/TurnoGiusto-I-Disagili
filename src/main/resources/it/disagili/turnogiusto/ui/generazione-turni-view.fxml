@@ -32,6 +32,13 @@
         </HBox>
     </VBox>
 
+    <!-- Il testo puo contenere piu ruoli: lo scorrimento conserva spazio per il piano. -->
+    <ScrollPane fx:id="avvisoCopertura" visible="false" managed="false" fitToWidth="true"
+                maxHeight="155" prefHeight="135" minHeight="80" hbarPolicy="NEVER"
+                styleClass="avviso-copertura" accessibleText="Problemi di copertura e assunzioni consigliate">
+        <Label fx:id="dettagliCopertura" wrapText="true" maxWidth="Infinity" styleClass="dettagli-copertura"/>
+    </ScrollPane>
+
     <TreeTableView fx:id="tabella" styleClass="piano-generato" showRoot="false" VBox.vgrow="ALWAYS">
         <columnResizePolicy>
             <TreeTableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
