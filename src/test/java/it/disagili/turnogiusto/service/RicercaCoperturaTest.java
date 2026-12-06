@@ -25,21 +25,25 @@ class RicercaCoperturaTest {
             int[] quota = new int[turni];
             for (int t = 0; t < turni; t++) { richiesti[t] = 1 + casuale.nextInt(3); quota[t] = richiesti[t] / 2; }
             boolean atteso = enumera(profili, 0, richiesti.clone(), quota.clone());
-            var trovato = new RicercaCopertura(profili, richiesti, quota, minuti).cerca();
-            assertEquals(atteso, trovato.isPresent(), "Caso " + caso);
-            if (trovato.isPresent()) {
-                int[] conteggi = new int[turni];
-                int[] pt = new int[turni];
-                for (int p = 0; p < profili.size(); p++) {
-                    int mask = trovato.get()[p];
-                    assertTrue(profili.get(p).combinazioni().get(mask));
-                    for (int t = 0; t < turni; t++) if ((mask & (1 << t)) != 0) {
-                        conteggi[t]++;
-                        if (profili.get(p).partTime()) pt[t]++;
+            // Stesso problema senza cache, con frequenti collisioni e con il budget normale.
+            // Il limite di memoria non deve trasformarsi in un limite alla ricerca esatta.
+            for (int budget : new int[]{0, 128, CacheStatiImpossibili.BUDGET_BYTE}) {
+                var trovato = new RicercaCopertura(profili, richiesti, quota, minuti, budget).cerca();
+                assertEquals(atteso, trovato.isPresent(), "Caso " + caso + ", budget " + budget);
+                if (trovato.isPresent()) {
+                    int[] conteggi = new int[turni];
+                    int[] pt = new int[turni];
+                    for (int p = 0; p < profili.size(); p++) {
+                        int mask = trovato.get()[p];
+                        assertTrue(profili.get(p).combinazioni().get(mask));
+                        for (int t = 0; t < turni; t++) if ((mask & (1 << t)) != 0) {
+                            conteggi[t]++;
+                            if (profili.get(p).partTime()) pt[t]++;
+                        }
                     }
+                    assertArrayEquals(richiesti, conteggi);
+                    for (int t = 0; t < turni; t++) assertTrue(pt[t] <= quota[t]);
                 }
-                assertArrayEquals(richiesti, conteggi);
-                for (int t = 0; t < turni; t++) assertTrue(pt[t] <= quota[t]);
             }
         }
     }

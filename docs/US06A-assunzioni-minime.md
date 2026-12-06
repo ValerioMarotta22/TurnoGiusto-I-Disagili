@@ -56,6 +56,13 @@ I ruoli sono indipendenti per le regole attuali; il minimo totale e la somma dei
 minimi per ruolo. La ricerca scarta simmetrie e stati impossibili gia visitati,
 ma non interrompe le prove per un numero arbitrario di tentativi.
 
+Dal 6 dicembre 2026 la memoria degli stati gia visitati usa una cache compatta
+con budget massimo di 4 MiB per ricerca. Le chiavi sono numeriche e riutilizzate;
+la cache confronta sempre lo stato completo, anche in caso di collisione.
+Quando sostituisce un elemento, un eventuale stato dimenticato viene ricalcolato:
+il minimo delle assunzioni resta esatto. Non e stata aumentata la memoria dell'app.
+Diagnosi e verifiche sono descritte in [US06A-memoria.md](US06A-memoria.md).
+
 Il modello supportato ha al massimo 14 righe per ruolo: due servizi per giorno.
 Orari impossibili anche per un nuovo full-time o dati oltre questo modello producono
 un messaggio esplicito, lasciando la bozza visibile, senza inventare assunzioni risolutive.

@@ -43,15 +43,24 @@ final class RicercaCopertura {
     private final int[] minuti;
     private final int[] assegnati;
     private final int[] gruppi;
-    private final Set<String> impossibili = new HashSet<>();
+    private final CacheStatiImpossibili impossibili;
+    private final long[][] statiPerLivello;
 
     RicercaCopertura(List<Profilo> profili, int[] richiesti, int[] quota, int[] minuti) {
+        this(profili, richiesti, quota, minuti, CacheStatiImpossibili.BUDGET_BYTE);
+    }
+
+    RicercaCopertura(List<Profilo> profili, int[] richiesti, int[] quota, int[] minuti, int budgetCache) {
         this.profili = List.copyOf(profili);
         this.richiesti = richiesti.clone();
         this.quota = quota.clone();
         this.minuti = minuti;
         assegnati = new int[profili.size()];
         gruppi = new int[profili.size()];
+        impossibili = new CacheStatiImpossibili(profili.size() + 1, budgetCache);
+        // Si riusa una chiave per livello, invece di creare stringhe e array per ogni tentativo.
+        // Un figlio chiude sempre un servizio in piu: non sovrascrive la chiave del genitore.
+        statiPerLivello = new long[richiesti.length + 1][profili.size() + 1];
         // Persone con le stesse combinazioni sono intercambiabili, anche con ID diversi.
         for (int i = 0; i < profili.size(); i++) {
             gruppi[i] = i;
@@ -95,10 +104,10 @@ final class RicercaCopertura {
             if (margine < margineMinimo) { scelta = turno; margineMinimo = margine; }
         }
         if (necessari > oreResidue) return false;
-        String stato = stato(chiusi);
-        if (impossibili.contains(stato)) return false;
+        long[] stato = stato(chiusi);
+        if (impossibili.contiene(stato)) return false;
         if (riempi(scelta, richiesti[scelta], 0, 0, chiusi)) return true;
-        impossibili.add(stato);
+        impossibili.registra(stato);
         return false;
     }
 
@@ -106,13 +115,20 @@ final class RicercaCopertura {
         int bit = 1 << turno;
         if (mancanti == 0) return completa(chiusi | bit);
         if (profili.size() - da < mancanti) return false;
-        Set<Long> equivalenti = new HashSet<>();
         for (int i = da; i < profili.size(); i++) {
             Profilo profilo = profili.get(i);
             int nuoviPartTime = partTime + (profilo.partTime() ? 1 : 0);
             if (nuoviPartTime > quota[turno] || !profilo.combinazioni().get(assegnati[i] | bit)) continue;
-            long equivalente = ((long) gruppi[i] << 32) | assegnati[i];
-            if (!equivalenti.add(equivalente)) continue;
+            // Stesse alternative e stessi turni gia assegnati: basta provare il primo collega.
+            // Il confronto diretto evita un HashSet e oggetti Long in ogni chiamata ricorsiva.
+            boolean equivalenteGiaProvato = false;
+            for (int j = da; j < i; j++) {
+                if (gruppi[j] == gruppi[i] && assegnati[j] == assegnati[i]) {
+                    equivalenteGiaProvato = true;
+                    break;
+                }
+            }
+            if (equivalenteGiaProvato) continue;
             assegnati[i] |= bit;
             if (riempi(turno, mancanti - 1, i + 1, nuoviPartTime, chiusi)) return true;
             assegnati[i] ^= bit;
@@ -120,11 +136,12 @@ final class RicercaCopertura {
         return false;
     }
 
-    private String stato(int chiusi) {
+    private long[] stato(int chiusi) {
         // Ordine canonico entro ciascun gruppo: evita di riprovare permutazioni di colleghi identici.
-        long[] codici = new long[assegnati.length];
-        for (int i = 0; i < codici.length; i++) codici[i] = ((long) gruppi[i] << 32) | assegnati[i];
-        Arrays.sort(codici);
-        return chiusi + ":" + Arrays.toString(codici);
+        long[] codici = statiPerLivello[Integer.bitCount(chiusi)];
+        codici[0] = chiusi;
+        for (int i = 0; i < assegnati.length; i++) codici[i + 1] = ((long) gruppi[i] << 32) | assegnati[i];
+        Arrays.sort(codici, 1, codici.length);
+        return codici;
     }
 }
