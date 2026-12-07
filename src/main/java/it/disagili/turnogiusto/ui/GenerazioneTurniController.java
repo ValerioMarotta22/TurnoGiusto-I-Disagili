@@ -69,6 +69,51 @@ public class GenerazioneTurniController {
     @FXML private TreeTableColumn<RigaPiano, Integer> scopertiColonna;
     @FXML private Label messaggio;
     @FXML private Button salvaBozza;
+    @FXML private Button visualizzaCaposala;
+    @FXML private Label riepilogoCaposala;
+
+    private void aggiornaRiepilogoCaposala() {
+        visualizzaCaposala.setDisable(bozza == null);
+        String testo = "";
+        if (bozza != null) {
+            boolean mancanti = bozza.turni().stream().anyMatch(t -> bozza.caposala().stream().noneMatch(a ->
+                    a.giorno().equals(t.inizio().toLocalDate()) && a.servizio() == t.servizio()));
+            boolean proposti = bozza.caposala().stream().anyMatch(a -> !a.confermato());
+            if (mancanti && proposti) testo = "I caposala proposti devono essere confermati; alcuni servizi sono senza caposala.";
+            else if (mancanti) testo = "Alcuni servizi sono senza caposala: consulta Visualizza caposala.";
+            else if (proposti) testo = "I caposala proposti devono essere confermati.";
+        }
+        riepilogoCaposala.setText(testo);
+        riepilogoCaposala.setVisible(!testo.isEmpty());
+        riepilogoCaposala.setManaged(!testo.isEmpty());
+    }
+
+    @FXML private void onVisualizzaCaposala() {
+        if (bozza == null) return;
+        try {
+            var loader = new javafx.fxml.FXMLLoader(getClass().getResource("caposala-piano-view.fxml"));
+            loader.setControllerFactory(tipo -> new CaposalaPianoController(bozza, nomiDipendenti, aggiornata -> {
+                // La finestra modifica la stessa bozza che verra eventualmente salvata.
+                bozza = aggiornata;
+                aggiornaRiepilogoCaposala();
+            }));
+            javafx.scene.Parent contenuto = loader.load();
+            var finestra = new javafx.stage.Stage();
+            finestra.setTitle("Caposala del piano");
+            finestra.initOwner(tabella.getScene().getWindow());
+            finestra.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            finestra.setScene(new javafx.scene.Scene(contenuto));
+            // La verifica deve terminare prima di tornare al generatore:
+            // impedisce che una risposta tardiva sovrascriva una bozza appena rigenerata.
+            CaposalaPianoController controller = loader.getController();
+            finestra.setOnCloseRequest(evento -> {
+                if (controller.verificaInCorso()) evento.consume();
+            });
+            finestra.showAndWait();
+        } catch (java.io.IOException e) {
+            mostraMessaggio("Impossibile aprire la tabella dei caposala.", true);
+        }
+    }
 
     private final GenerazioneTurniService servizio;
     private final PianoRepository piani;          // per salvare la bozza (US06B la rilegge in "Modifica piano")
@@ -169,18 +214,31 @@ public class GenerazioneTurniController {
             }
         });
         assegnatiColonna.setCellFactory(colonna -> new TreeTableCell<>() {
-            private final Label elenco = new Label();
+            private final javafx.scene.layout.FlowPane elenco = new javafx.scene.layout.FlowPane(4, 3);
 
             {
                 // I nomi vanno a capo nelle righe che hanno molte assegnazioni.
-                elenco.setWrapText(true);
-                elenco.prefWidthProperty().bind(colonna.widthProperty().subtract(20));
+                elenco.prefWrapLengthProperty().bind(colonna.widthProperty().subtract(20));
             }
 
             @Override
             protected void updateItem(String testo, boolean vuota) {
                 super.updateItem(testo, vuota);
-                elenco.setText(testo);
+                elenco.getChildren().clear();
+                var riga = getTreeTableRow() == null ? null : getTreeTableRow().getItem();
+                if (!vuota && riga != null && riga.turno() != null && !riga.turno().assegnazioni().isEmpty()) {
+                    var turno = riga.turno();
+                    for (var a : turno.assegnazioni()) {
+                        var nome = new Label(nomiDipendenti.getOrDefault(a.dipendenteId(), "ID " + a.dipendenteId()));
+                        // Nome giallo per l'ID incaricato in questo preciso servizio.
+                        if (bozza != null && bozza.caposala().stream().anyMatch(c -> c.confermato()
+                                && c.dipendenteId() == a.dipendenteId() && c.servizio() == turno.servizio()
+                                && c.giorno().equals(turno.inizio().toLocalDate()))) {
+                            nome.setStyle("-fx-text-fill: #fbc02d;");
+                        }
+                        elenco.getChildren().add(nome);
+                    }
+                } else elenco.getChildren().add(new Label(testo));
                 setGraphic(vuota || testo == null ? null : elenco);
             }
         });
@@ -216,6 +274,7 @@ public class GenerazioneTurniController {
         festivi.getChildren().clear();
         // La bozza mostrata era di un'altra settimana: non si puo' piu' salvare.
         bozza = null;
+        aggiornaRiepilogoCaposala();
         if (salvaBozza != null) salvaBozza.setDisable(true);
         if (lunedi == null || lunedi.getDayOfWeek() != DayOfWeek.MONDAY) {
             return;
@@ -255,6 +314,7 @@ public class GenerazioneTurniController {
             festiviBozza = Set.copyOf(giorniFestivi);
             salvaBozza.setDisable(false);
             mostraPiano(lavoro.getValue());
+            aggiornaRiepilogoCaposala();
             impostazioni.setDisable(false);
         });
         lavoro.setOnFailed(evento -> {
@@ -282,6 +342,7 @@ public class GenerazioneTurniController {
         if (bozza == null) {
             return;
         }
+        // Il repository salva anche gli incarichi nella transazione del piano.
         try {
             if (piani.trova(bozza.inizioSettimana()).isPresent() && !confermaSovrascrittura.getAsBoolean()) {
                 mostraMessaggio("Salvataggio annullato: il piano già salvato non è stato toccato.", false);
@@ -324,9 +385,11 @@ public class GenerazioneTurniController {
         if (!esito.controlloEseguito()) {
             testo += " Monte ore e riposi da verificare.";
         } else if (!esito.violazioni().isEmpty()) {
-            testo += " " + String.join(". ", esito.violazioni().stream().map(this::conNome).toList());
+            // I dettagli US22 sono nella finestra dedicata, qui resta un solo riepilogo.
+            testo += " " + String.join(". ", esito.violazioni().stream()
+                    .filter(v -> !v.startsWith("US22 - ")).map(this::conNome).toList());
         }
-        mostraMessaggio(testo, !esito.violazioni().isEmpty());
+        mostraMessaggio(testo, esito.violazioni().stream().anyMatch(v -> !v.startsWith("US22 - ")));
     }
 
     /** I controlli scrivono "Dipendente 12: motivo": qui l'id diventa il nome, come nella modifica del piano. */

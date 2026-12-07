@@ -43,7 +43,8 @@ final class OttimizzatoreCopertura {
                 if (contiene(scoperto, id)) continue;
                 List<Turno> aggiunta = new ArrayList<>(piano.turni());
                 aggiunta.set(destinazione, aggiungi(scoperto, id));
-                PianoSettimanale tentativo = new PianoSettimanale(piano.inizioSettimana(), aggiunta);
+                // L'ottimizzazione cambia i posti coperti, non gli incarichi del titolare.
+                PianoSettimanale tentativo = new PianoSettimanale(piano.inizioSettimana(), aggiunta, piano.caposala());
                 if (valido.test(tentativo)) return tentativo;
 
                 // Libera il candidato da un turno precedente o successivo, coprendolo
@@ -57,7 +58,8 @@ final class OttimizzatoreCopertura {
                         if (contiene(occupato, sostituto)) continue;
                         List<Turno> scambio = new ArrayList<>(aggiunta);
                         scambio.set(origine, aggiungi(rimuovi(occupato, id), sostituto));
-                        tentativo = new PianoSettimanale(piano.inizioSettimana(), scambio);
+                        // Anche se cambia il cameriere, l'incarico resta da verificare con US22.
+                        tentativo = new PianoSettimanale(piano.inizioSettimana(), scambio, piano.caposala());
                         if (valido.test(tentativo)) return tentativo;
                     }
                 }
@@ -78,7 +80,8 @@ final class OttimizzatoreCopertura {
                     List<Turno> spostamento = new ArrayList<>(piano.turni());
                     spostamento.set(origine, rimuovi(occupato, id));
                     spostamento.set(destinazione, aggiungi(scoperto, id));
-                    PianoSettimanale tentativo = new PianoSettimanale(piano.inizioSettimana(), spostamento);
+                    // Non trasferiamo automaticamente il caposala al servizio di destinazione.
+                    PianoSettimanale tentativo = new PianoSettimanale(piano.inizioSettimana(), spostamento, piano.caposala());
                     if (valido.test(tentativo)) return tentativo;
                 }
             }

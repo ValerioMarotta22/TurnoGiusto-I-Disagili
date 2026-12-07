@@ -327,7 +327,9 @@ public class ModificaPianoService {
         // La modifica si applica anche se ci sono violazioni: le mostro, decide il titolare.
         List<Turno> turni = new ArrayList<>(piano.turni());
         turni.set(indice, rigaNuova);
-        return verifica(new PianoSettimanale(piano.inizioSettimana(), turni));
+        // Conserviamo anche gli incarichi diventati non validi: US22 deve poter
+        // segnalare la riassegnazione, senza trasferire il caposala al sostituto.
+        return verifica(new PianoSettimanale(piano.inizioSettimana(), turni, piano.caposala()));
     }
 
     // ======================================================================

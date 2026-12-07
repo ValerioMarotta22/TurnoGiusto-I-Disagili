@@ -50,6 +50,24 @@ class ModificaPianoControllerTest {
     private ServiceFinto service;
     private Parent radice;
 
+    @Test
+    void salvaERiapreIlPianoConLIncaricoConfermato() throws Exception {
+        var base = pianoDiEsempio();
+        var incarico = new it.disagili.turnogiusto.model.AssegnazioneCaposala(
+                INIZIO_CENA.toLocalDate(), Servizio.CENA, ANNA, true);
+        service.archivio = null;
+        service.generato = new PianoSettimanale(LUNEDI, base.turni(), List.of(incarico));
+        suJavaFx(() -> { ((DatePicker) nodo("settimana")).setValue(LUNEDI); return null; });
+        premi("carica");
+        premi("genera");
+        premi("salva");
+        assertEquals(List.of(incarico), service.salvato.caposala());
+        assertTrue(testo("messaggio").contains("Piano salvato"));
+        premi("carica");
+        assertEquals(List.of(incarico), service.archivio.caposala());
+        assertTrue(suJavaFx(() -> ((Button) nodo("salva")).isDisabled()));
+    }
+
     // ---------------------------------------------------------------- service finto
     private static class ServiceFinto extends ModificaPianoService {
         PianoSettimanale archivio;                 // il piano "salvato" (null = nessun piano)

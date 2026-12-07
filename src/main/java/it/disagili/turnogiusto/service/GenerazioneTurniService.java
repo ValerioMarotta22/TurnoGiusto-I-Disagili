@@ -77,7 +77,7 @@ public class GenerazioneTurniService {
     /**
      * Genera una nuova bozza in memoria. I turni confinanti sono assegnazioni che iniziano
      * fuori dalla settimana, anche quando terminano al suo interno. US06B potrà passarli
-     * dopo averli letti dalla propria persistenza.
+      * dopo averli letti dalla propria persistenza.
      */
     public Esito genera(LocalDate lunedi, Map<Servizio, OrarioServizio> orari, Set<LocalDate> festivi,
                        List<AssegnazioneTurno> confinanti) throws SQLException {
@@ -177,7 +177,32 @@ public class GenerazioneTurniService {
                 return verificatore == null || verifica(tentativo, storico, dati.contratti()).isEmpty();
             }).ottimizza(piano);
         }
-        List<String> violazioni = verificatore == null ? List.of() : verifica(piano, storico, dati.contratti());
+        // US22: proponiamo i caposala dopo l'ottimizzazione,
+        // quando sappiamo chi è effettivamente assegnato a ciascun servizio.
+        // Riutilizziamo i contratti già caricati per ogni giorno.
+        // Le proposte non aggiungono persone, posti o ore al piano.
+        piano = new CaposalaService().proponi(piano, dati.perGiorno());
+        // Conferma automatica della scelta nella bozza; il salvataggio resta esplicito.
+        // I servizi senza candidati mantengono l'avviso di incarico mancante.
+        piano = new PianoSettimanale(piano.inizioSettimana(), piano.turni(), piano.caposala().stream()
+                .map(a -> new it.disagili.turnogiusto.model.AssegnazioneCaposala(
+                        a.giorno(), a.servizio(), a.dipendenteId(), true)).toList());
+
+        List<String> violazioni = new ArrayList<>(verificatore == null
+                ? List.of() : verifica(piano, storico, dati.contratti()));
+        // US22 si valuta solo sul piano finale, mai durante la scelta dei candidati:
+        // la conferma mancante non deve essere trattata come un turno vietato da US07.
+        // Le righe di ruoli diversi condividono un unico avviso per giorno e servizio.
+        var serviziControllati = new java.util.HashSet<String>();
+        var controlloCaposala = new CaposalaService();
+        for (Turno turno : piano.turni()) {
+            LocalDate giorno = turno.inizio().toLocalDate();
+            String chiave = giorno + "/" + turno.servizio().name();
+            if (!serviziControllati.add(chiave)) continue;
+            controlloCaposala.avviso(piano, giorno, turno.servizio(), dati.perGiorno().get(giorno))
+                    .ifPresent(avviso -> violazioni.add("US22 - " + giorno + " - "
+                            + turno.servizio() + ": " + avviso));
+        }
         return new Esito(piano, dati.nomi(), verificatore != null, violazioni);
     }
 

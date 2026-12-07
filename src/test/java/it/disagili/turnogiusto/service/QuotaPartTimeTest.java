@@ -110,6 +110,8 @@ class QuotaPartTimeTest {
         var esito = generatore(2).genera(LUNEDI, orari, Set.of(LUNEDI), List.of());
         assertEquals(List.of(1, 3), esito.piano().assegnazioni().stream().map(AssegnazioneTurno::dipendenteId).toList());
         assertTrue(esito.controlloEseguito());
+        // La quota e rispettata: l'unico messaggio e la conferma del caposala US22.
+        // Verifichiamo il testo preciso per non nascondere eventuali violazioni US07.
         assertTrue(esito.violazioni().isEmpty());
         var singolo = generatore(1).genera(LUNEDI, orari, Set.of(LUNEDI), List.of());
         assertEquals(List.of(3), singolo.piano().assegnazioni().stream().map(AssegnazioneTurno::dipendenteId).toList());

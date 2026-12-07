@@ -18,8 +18,7 @@ SET NAMES utf8mb4;
 -- La tabella "ruolo" non serve piu'.
 -- Il CAPOSALA non e' un ruolo: e' un incarico che il titolare assegna, turno
 -- per turno, a un cameriere full-time (Dipendente.puoEssereCaposala()).
--- Per questo qui non compare: vivra' nella tabella dei turni assegnati
--- (Sprint 2, US-06A / US-22), non in "dipendente".
+-- Per questo vive in assegnazione_caposala (US22), non in "dipendente".
 -- ---------------------------------------------------------------------
 CREATE TABLE dipendente (
                             id      INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -102,6 +101,20 @@ CREATE TABLE piano (
                        id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                        inizio_settimana DATE NOT NULL,
                        CONSTRAINT uq_piano_settimana UNIQUE (inizio_settimana)
+) ENGINE=InnoDB;
+
+-- US22: un incarico per giorno e servizio, senza creare un posto lavorativo.
+-- Conserva anche le proposte non ancora confermate dal titolare.
+CREATE TABLE assegnazione_caposala (
+    piano_id INT UNSIGNED NOT NULL,
+    giorno DATE NOT NULL,
+    servizio ENUM('PRANZO', 'CENA') NOT NULL,
+    dipendente_id INT UNSIGNED NOT NULL,
+    confermato BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (piano_id, giorno, servizio),
+    CONSTRAINT fk_caposala_piano FOREIGN KEY (piano_id) REFERENCES piano(id) ON DELETE CASCADE,
+    CONSTRAINT fk_caposala_dipendente FOREIGN KEY (dipendente_id) REFERENCES dipendente(id) ON DELETE CASCADE,
+    CONSTRAINT ck_caposala_confermato CHECK (confermato IN (0, 1))
 ) ENGINE=InnoDB;
 
 -- TURNO: una riga per servizio, ruolo e intervallo (come il record Turno)

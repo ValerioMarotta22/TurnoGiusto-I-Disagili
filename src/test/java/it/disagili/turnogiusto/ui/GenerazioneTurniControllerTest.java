@@ -488,6 +488,51 @@ class GenerazioneTurniControllerTest {
         };
     }
 
+    @Test
+    void incarichiPropostiOConfermatiVengonoPassatiAlRepositoryConLaBozza() throws Exception {
+        for (boolean confermato : new boolean[]{false, true}) {
+            var piani = new PianiFinti();
+            var pronto = new CountDownLatch(1);
+            FXMLLoader loader = suJavaFx(() -> {
+                var schermata = new FXMLLoader(getClass().getResource("generazione-turni-view.fxml"));
+                var servizio = new GenerazioneTurniService() {
+                    @Override public Esito generaPerRuolo(LocalDate lunedi, Set<LocalDate> festivi,
+                                                         List<AssegnazioneTurno> confinanti) throws SQLException {
+                        var base = servizioConBozza().generaPerRuolo(lunedi, festivi, confinanti);
+                        var piano = new PianoSettimanale(lunedi, base.piano().turni(), List.of(
+                                new it.disagili.turnogiusto.model.AssegnazioneCaposala(
+                                        lunedi, Servizio.CENA, 8, confermato)));
+                        return new Esito(piano, base.nomiDipendenti(), true, List.of());
+                    }
+                };
+                schermata.setControllerFactory(tipo -> new GenerazioneTurniController(servizio, piani));
+                Parent radice = schermata.load();
+                new Scene(radice, 900, 720);
+                campoData(schermata).setValue(LUNEDI);
+                Button salva = (Button) schermata.getNamespace().get("salvaBozza");
+                salva.disabledProperty().addListener((o, prima, dopo) -> { if (!dopo) pronto.countDown(); });
+                genera(schermata).fire();
+                return schermata;
+            });
+            assertTrue(pronto.await(5, TimeUnit.SECONDS));
+            suJavaFx(() -> {
+                var tabella = tabella((Parent) loader.getRoot());
+                var prima = tabella.getRoot();
+                assertNotNull(prima);
+                Button salva = (Button) loader.getNamespace().get("salvaBozza");
+                salva.fire();
+                assertTrue(messaggio(loader).getText().contains("Bozza salvata"));
+                assertEquals(List.of(new it.disagili.turnogiusto.model.AssegnazioneCaposala(
+                        LUNEDI, Servizio.CENA, 8, confermato)), piani.salvato.caposala());
+                assertSame(prima, tabella.getRoot());
+                // Anche un secondo tentativo deve ritrovare la bozza con gli incarichi.
+                salva.fire();
+                assertEquals(1, piani.salvato.caposala().size());
+                return null;
+            });
+        }
+    }
+
     /** Genera con giovedi' e venerdi' spuntati e preme "Salva bozza"; restituisce la schermata. */
     private FXMLLoader generaESalva(PianiFinti piani, boolean conferma) throws Exception {
         CountDownLatch mostrato = new CountDownLatch(1);

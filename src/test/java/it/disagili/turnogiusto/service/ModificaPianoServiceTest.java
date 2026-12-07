@@ -1,6 +1,7 @@
 package it.disagili.turnogiusto.service;
 
 import it.disagili.turnogiusto.model.AssegnazioneTurno;
+import it.disagili.turnogiusto.model.AssegnazioneCaposala;
 import it.disagili.turnogiusto.model.Contratto;
 import it.disagili.turnogiusto.model.Dipendente;
 import it.disagili.turnogiusto.model.PianoSettimanale;
@@ -115,6 +116,53 @@ class ModificaPianoServiceTest {
 
     private static List<Integer> assegnatiDi(PianoSettimanale piano, int indiceRiga) {
         return piano.turni().get(indiceRiga).assegnazioni().stream().map(AssegnazioneTurno::dipendenteId).toList();
+    }
+
+    @Test
+    void sostituireIlCaposalaConservaLIncaricoDaRiassegnare() throws Exception {
+        var incarico = new AssegnazioneCaposala(INIZIO_CENA.toLocalDate(), Servizio.CENA, ANNA);
+        var prima = new PianoSettimanale(LUNEDI, List.of(cenaDelSabato()), List.of(incarico));
+
+        var dopo = service.sostituisci(prima, cenaDelSabato(), ANNA, LUCA).piano();
+
+        assertEquals(List.of(incarico), dopo.caposala());
+        assertEquals(List.of(LUCA, SARA), assegnatiDi(dopo, 0));
+        assertEquals(List.of(ANNA, SARA), assegnatiDi(prima, 0));
+        // Il controllo reale US22 vede ancora chi era incaricato e segnala la rimozione.
+        // Il messaggio non e ancora collegato automaticamente alla schermata US06B.
+        assertTrue(new CaposalaService().avviso(dopo, INIZIO_CENA.toLocalDate(), Servizio.CENA,
+                List.of(persona(ANNA, "Anna", Ruolo.CAMERIERE, true)))
+                .orElseThrow().contains("da riassegnare"));
+    }
+
+    @Test
+    void coprireUnPostoConservaGliIncarichiDiTuttiIServizi() throws Exception {
+        var pranzo = riga(Servizio.PRANZO, Ruolo.CAMERIERE,
+                LUNEDI.atTime(11, 30), LUNEDI.atTime(16, 0), 1, MARCO);
+        var incarichi = List.of(
+                new AssegnazioneCaposala(LUNEDI, Servizio.PRANZO, MARCO),
+                new AssegnazioneCaposala(INIZIO_CENA.toLocalDate(), Servizio.CENA, ANNA));
+        var prima = new PianoSettimanale(LUNEDI, List.of(pranzo, cenaDelSabato()), incarichi);
+
+        var dopo = service.assegnaAlPostoScoperto(prima, cenaDelSabato(), LUCA).piano();
+
+        assertEquals(incarichi, dopo.caposala());
+        assertEquals(pranzo, dopo.turni().getFirst());
+        assertEquals(List.of(ANNA, SARA, LUCA), assegnatiDi(dopo, 1));
+        assertEquals(1, prima.postiScoperti());
+        assertEquals(0, dopo.postiScoperti());
+    }
+
+    @Test
+    void sostituireUnAltroCameriereConservaIlCaposalaValido() throws Exception {
+        var incarico = new AssegnazioneCaposala(INIZIO_CENA.toLocalDate(), Servizio.CENA, ANNA);
+        var prima = new PianoSettimanale(LUNEDI, List.of(cenaDelSabato()), List.of(incarico));
+        var dopo = service.sostituisci(prima, cenaDelSabato(), SARA, LUCA).piano();
+
+        assertEquals(List.of(incarico), dopo.caposala());
+        assertEquals(List.of(ANNA, LUCA), assegnatiDi(dopo, 0));
+        assertTrue(new CaposalaService().avviso(dopo, INIZIO_CENA.toLocalDate(), Servizio.CENA,
+                List.of(persona(ANNA, "Anna", Ruolo.CAMERIERE, true))).isEmpty());
     }
 
     // ================================================================ SOSTITUIRE

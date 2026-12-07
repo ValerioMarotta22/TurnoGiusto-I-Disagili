@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.CaposalaPianoController" spacing="12" prefWidth="750" prefHeight="500">
+    <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+    <Label text="Caposala del piano" style="-fx-font-size: 20; -fx-font-weight: bold;"/>
+    <Label text="I nomi in rosso sono proposte da confermare."/>
+    <TableView fx:id="tabella" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="giornoColonna" text="Giorno" prefWidth="130"/>
+            <TableColumn fx:id="servizioColonna" text="Servizio" prefWidth="110"/>
+            <TableColumn fx:id="nomeColonna" text="Caposala" prefWidth="250"/>
+            <TableColumn fx:id="statoColonna" text="Stato" prefWidth="200"/>
+        </columns>
+        <placeholder><Label text="Nessun servizio previsto."/></placeholder>
+    </TableView>
+    <Button fx:id="confermaTutti" text="Conferma tutti" onAction="#onConfermaTutti"/>
+    <!-- Solo in Modifica piano: selezione di una riga e conferma del singolo incarico. -->
+    <HBox fx:id="modificaSingola" spacing="10" alignment="CENTER_LEFT">
+        <Label text="Caposala del servizio selezionato"/>
+        <ComboBox fx:id="candidato" promptText="Seleziona prima una riga" prefWidth="210"/>
+        <Button fx:id="confermaSingolo" text="Conferma questo caposala" onAction="#onConfermaSingolo" disable="true"/>
+    </HBox>
+    <Label fx:id="messaggio" wrapText="true"/>
+    <Label text="Dopo la conferma, chiudi questa finestra e salva il piano. Ferie, permessi e malattie non ancora verificati." wrapText="true"/>
+</VBox>

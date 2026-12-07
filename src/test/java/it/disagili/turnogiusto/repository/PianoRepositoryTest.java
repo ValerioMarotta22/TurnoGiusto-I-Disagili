@@ -31,6 +31,53 @@ class PianoRepositoryTest extends DatabaseDisponibilitaSupport {
 
     private final PianoRepository repository = new PianoRepository();
 
+    @Test
+    void rileggePropostaEConfermaDelCaposalaSenzaDuplicareIPosti() throws SQLException {
+        // Il repository verifica la persistenza: l'idoneita e compito del service.
+        for (boolean confermato : new boolean[]{false, true}) {
+            var incarico = new it.disagili.turnogiusto.model.AssegnazioneCaposala(
+                    LUNEDI.plusDays(5), Servizio.CENA, mario, confermato);
+            var piano = new PianoSettimanale(LUNEDI, List.of(cenaDelSabato(mario)), List.of(incarico));
+            repository.salva(piano, java.util.Set.of(LUNEDI));
+            assertEquals(piano, repository.trova(LUNEDI).orElseThrow());
+            assertEquals(1, repository.trova(LUNEDI).orElseThrow().assegnazioni().size());
+            assertEquals(java.util.Set.of(LUNEDI), repository.trovaFestivi(LUNEDI));
+        }
+    }
+
+    @Test
+    void sostituzioneERimozioneNonLascianoVecchiIncarichi() throws SQLException {
+        for (int id : new int[]{mario, giulia}) {
+            var piano = new PianoSettimanale(LUNEDI, List.of(cenaDelSabato(mario, giulia)), List.of(
+                    new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI.plusDays(5), Servizio.CENA, id)));
+            repository.salva(piano, java.util.Set.of());
+            assertEquals(piano, repository.trova(LUNEDI).orElseThrow());
+        }
+        repository.salva(new PianoSettimanale(LUNEDI, List.of(cenaDelSabato(mario, giulia))), java.util.Set.of());
+        assertTrue(repository.trova(LUNEDI).orElseThrow().caposala().isEmpty());
+    }
+
+    @Test
+    void conservaUnIncaricoLaCuiPersonaEStataRimossaDalServizio() throws SQLException {
+        var piano = new PianoSettimanale(LUNEDI, List.of(cenaDelSabato(giulia)), List.of(
+                new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI.plusDays(5), Servizio.CENA, mario)));
+        repository.salva(piano, java.util.Set.of());
+        assertEquals(piano, repository.trova(LUNEDI).orElseThrow());
+    }
+
+    @Test
+    void erroreSulCaposalaRipristinaPianoIncarichiEFestiviPrecedenti() throws SQLException {
+        var precedente = new PianoSettimanale(LUNEDI, List.of(cenaDelSabato(mario)), List.of(
+                new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI.plusDays(5), Servizio.CENA, mario)));
+        repository.salva(precedente, java.util.Set.of(LUNEDI));
+        // L'errore avviene dopo aver scritto i nuovi turni e festivi: tutto deve tornare indietro.
+        var rotto = new PianoSettimanale(LUNEDI, List.of(cenaDelSabato(giulia)), List.of(
+                new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI.plusDays(5), Servizio.CENA, 999_999_999)));
+        assertThrows(SQLException.class, () -> repository.salva(rotto, java.util.Set.of(LUNEDI.plusDays(1))));
+        assertEquals(precedente, repository.trova(LUNEDI).orElseThrow());
+        assertEquals(java.util.Set.of(LUNEDI), repository.trovaFestivi(LUNEDI));
+    }
+
     // Dopo ogni test tolgo i piani di prova delle tre settimane usate (le assegnazioni vanno via in cascata).
     @AfterEach
     void pulisciPiani() throws SQLException {

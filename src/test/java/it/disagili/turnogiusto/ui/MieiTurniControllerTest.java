@@ -35,6 +35,28 @@ class MieiTurniControllerTest {
     private static final Utente ANNA = new Utente(3, "anna.gialli", TipoUtente.DIPENDENTE, 5, "Anna Gialli", false);
     private static final Utente TITOLARE = new Utente(1, "titolare", TipoUtente.TITOLARE, null, "Titolare", false);
 
+    @Test
+    void mostraIlProprioIncaricoIlNomeDelCollegaELaRimozione() throws Exception {
+        ServiceFinto service = new ServiceFinto();
+        var giorno = INIZIO.toLocalDate();
+        var casi = List.of(
+                new MieiTurniService.CaposalaServizio(giorno, Servizio.CENA, 5, "Anna Gialli", true),
+                new MieiTurniService.CaposalaServizio(giorno, Servizio.CENA, 8, "Sara Neri", true),
+                new MieiTurniService.CaposalaServizio(giorno, Servizio.CENA, 8, "Sara Neri", false));
+        var testi = List.of("Sei il caposala", "Sara Neri", "Sara Neri — da riassegnare");
+        for (int i = 0; i < casi.size(); i++) {
+            service.risposta = new MieiTurniService.Settimana(true, List.of(cenaDelSabato()),
+                    Duration.ofHours(6), List.of(casi.get(i)));
+            var radice = apri(service, ANNA);
+            assertEquals(testi.get(i), cella(radice, "caposalaColonna", 0));
+            assertEquals("Ore pianificate: 6 h", testo(radice, "totale"));
+            // Una nuova lettura deve eliminare il precedente incarico dalla schermata.
+            service.risposta = new MieiTurniService.Settimana(true, List.of(cenaDelSabato()), Duration.ofHours(6));
+            suJavaFx(() -> { ((Button) radice.lookup("#mostra")).fire(); return null; });
+            assertEquals("Da assegnare", cella(radice, "caposalaColonna", 0));
+        }
+    }
+
     private static class ServiceFinto extends MieiTurniService {
         MieiTurniService.Settimana risposta;
         boolean databaseSpento;
