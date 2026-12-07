@@ -6,7 +6,7 @@ Riepilogo delle funzionalità realizzate da Edoardo e dei collegamenti con la pi
 
 Il dipendente può:
 
-- Richiedere ferie indicando i giorni, oppure permessi indicando anche gli orari.
+- Richiedere ferie indicando i giorni, oppure permessi indicando anche gli orari. Per le nuove ferie, **Dal** propone oggi e **Al** il giorno successivo; cambiando **Dal**, la proposta di **Al** segue la nuova data. La fine resta modificabile liberamente.
 - Scrivere un motivo o scegliere uno dei suggerimenti predefiniti, che riempiono il campo e restano modificabili.
 - Consultare le proprie richieste e la risposta del titolare: **giallo** per quelle in attesa, **rosso** per le rifiutate e **verde** per le approvate.
 - Modificare periodo e descrizione oppure eliminare una richiesta in attesa o rifiutata. Una richiesta rifiutata e reinviata torna **in attesa** al titolare.
@@ -26,6 +26,8 @@ Solo l'approvazione registra l'assenza e la rende disponibile alla pianificazion
 - Ferie e permessi approvati escludono il dipendente dai turni interessati, anche quando il servizio termina dopo mezzanotte.
 - Prima di segnalare una carenza, il generatore cerca una copertura completa redistribuendo il personale disponibile.
 - Se l'organico non basta, la bozza resta visibile e compare un riquadro rosso con le **assunzioni minime per ruolo**, distinguendo part-time da **20 ore** e full-time da **40 ore**. Il consiglio considera anche riposi e distribuzione dei turni, ipotizzando nuovi assunti disponibili nei servizi necessari.
+- **Memoria:** il programma conserva solo una quantità limitata di tentativi già controllati, invece di accumularli senza fine. Questo corregge l'esaurimento della memoria individuato nella ricerca, senza aumentare la memoria assegnata all'app.
+- **Velocità:** prima di provare tutti gli abbinamenti, scarta quelli sicuramente insufficienti considerando insieme ore, servizi e quota part-time. Nei test locali, una settimana con **sette festivi** viene generata in circa **2–3 secondi**. Il minimo delle assunzioni e i vincoli restano esatti; il tempo dipende dall'organico e dalla settimana.
 
 **US06B — Modifica manuale del piano**
 
@@ -42,4 +44,4 @@ I piani già salvati non si aggiornano automaticamente dopo un'approvazione: van
 
 ## Verifiche svolte
 
-Verificati reinvio e approvazione delle richieste, sostituzioni e settimana natalizia con giorni feriali, festivi e weekend. Il **5 dicembre 2026** la verifica completa del progetto, vecchio e nuovo, ha superato **444 test**, senza errori o test saltati.
+Verificati reinvio e approvazione delle richieste, sostituzioni, settimana natalizia e sette festivi. Le prove includono anche la generazione con memoria ridotta.

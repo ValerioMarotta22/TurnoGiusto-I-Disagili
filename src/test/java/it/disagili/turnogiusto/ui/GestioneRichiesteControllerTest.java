@@ -119,11 +119,32 @@ class GestioneRichiesteControllerTest {
             pulsante("annullaModifica").fire();
             assertEquals("Descrizione 1", archivio.get(1).motivo());
             assertEquals("Invia richiesta", pulsante("invia").getText());
+            assertEquals(LocalDate.now(), ((DatePicker) nodo("dal")).getValue());
+            assertEquals(LocalDate.now().plusDays(1), ((DatePicker) nodo("al")).getValue());
             pulsante("modifica").fire();
             archivio.put(1, richiesta(1, StatoRichiestaAssenza.APPROVATA));
             pulsante("invia").fire();
             assertEquals("Descrizione 1", archivio.get(1).motivo());
             assertTrue(((Label) nodo("messaggio")).getText().contains("già approvata"));
+            return null;
+        });
+    }
+
+    @Test void aprireLaModificaNonSostituisceIlPeriodoSalvatoConLeDatePredefinite() throws Exception {
+        suJavaFx(() -> {
+            var richiesta = new RichiestaAssenza(4, 7, "Io", TipoAssenza.FERIE,
+                    GIORNO.atStartOfDay(), GIORNO.plusDays(8).atStartOfDay(), "Una settimana",
+                    StatoRichiestaAssenza.IN_ATTESA, "");
+            archivio.put(4, richiesta);
+            pulsante("aggiorna").fire();
+            tabella().getSelectionModel().selectLast();
+            pulsante("modifica").fire();
+            assertEquals(GIORNO, ((DatePicker) nodo("dal")).getValue());
+            assertEquals(GIORNO.plusDays(7), ((DatePicker) nodo("al")).getValue());
+            ((DatePicker) nodo("dal")).setValue(GIORNO.plusDays(2));
+            assertEquals(GIORNO.plusDays(7), ((DatePicker) nodo("al")).getValue());
+            pulsante("invia").fire();
+            assertEquals(GIORNO.plusDays(8).atStartOfDay(), archivio.get(4).fine());
             return null;
         });
     }

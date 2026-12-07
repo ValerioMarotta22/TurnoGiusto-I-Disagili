@@ -50,8 +50,9 @@ public class RichiesteAssenzaController {
         tipo.setValue(TipoAssenza.FERIE);
         oraInizio.disableProperty().bind(tipo.valueProperty().isNotEqualTo(TipoAssenza.PERMESSO));
         oraFine.disableProperty().bind(tipo.valueProperty().isNotEqualTo(TipoAssenza.PERMESSO));
-        dal.setValue(LocalDate.now());
-        al.setValue(LocalDate.now());
+        dal.valueProperty().addListener((o, prima, dopo) -> suggerisciFine());
+        tipo.valueProperty().addListener((o, prima, dopo) -> suggerisciFine());
+        impostaDateIniziali();
         boolean consentita = Autorizzazioni.consentita(utente, Funzione.LE_MIE_RICHIESTE);
         invia.setDisable(!consentita);
         aggiorna.setDisable(!consentita);
@@ -120,12 +121,25 @@ public class RichiesteAssenzaController {
         statoModulo.setText("Nuova richiesta");
         invia.setText("Invia richiesta");
         tipo.setValue(TipoAssenza.FERIE);
-        dal.setValue(LocalDate.now());
-        al.setValue(LocalDate.now());
+        impostaDateIniziali();
         oraInizio.setText("09:00");
         oraFine.setText("10:00");
         motivo.clear();
         aggiornaAzioni();
+    }
+
+    private void impostaDateIniziali() {
+        dal.setValue(LocalDate.now());
+        // Serve anche quando Dal e gia oggi e quindi il listener non scatta.
+        suggerisciFine();
+    }
+
+    /** Propone le date solo per nuove richieste; in modifica conserva il periodo salvato. */
+    private void suggerisciFine() {
+        if (inModifica != null || dal.getValue() == null) return;
+        if (tipo.getValue() == TipoAssenza.FERIE) al.setValue(dal.getValue().plusDays(1));
+        else if (tipo.getValue() == TipoAssenza.PERMESSO) al.setValue(dal.getValue());
+        // Al resta selezionabile liberamente, anche per ferie di un solo giorno.
     }
 
     @FXML private void onElimina() {
