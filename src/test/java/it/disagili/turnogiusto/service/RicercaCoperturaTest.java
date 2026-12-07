@@ -10,7 +10,12 @@ class RicercaCoperturaTest {
         for (int caso = 0; caso < 300; caso++) {
             int turni = 1 + casuale.nextInt(5);
             int[] minuti = new int[1 << turni];
-            for (int mask = 0; mask < minuti.length; mask++) minuti[mask] = 60 * Integer.bitCount(mask);
+            int[] durate = new int[turni];
+            for (int t = 0; t < turni; t++) durate[t] = caso % 3 == 0 ? 60 : (1 + casuale.nextInt(14)) * 30;
+            for (int mask = 1; mask < minuti.length; mask++) {
+                int bit = Integer.lowestOneBit(mask);
+                minuti[mask] = minuti[mask ^ bit] + durate[Integer.numberOfTrailingZeros(bit)];
+            }
             List<RicercaCopertura.Profilo> profili = new ArrayList<>();
             for (int p = 0; p < 1 + casuale.nextInt(5); p++) {
                 BitSet validi = new BitSet();
@@ -23,7 +28,10 @@ class RicercaCoperturaTest {
             }
             int[] richiesti = new int[turni];
             int[] quota = new int[turni];
-            for (int t = 0; t < turni; t++) { richiesti[t] = 1 + casuale.nextInt(3); quota[t] = richiesti[t] / 2; }
+            for (int t = 0; t < turni; t++) {
+                richiesti[t] = 1 + casuale.nextInt(3);
+                quota[t] = casuale.nextInt(richiesti[t] + 1);
+            }
             boolean atteso = enumera(profili, 0, richiesti.clone(), quota.clone());
             // Stesso problema senza cache, con frequenti collisioni e con il budget normale.
             // Il limite di memoria non deve trasformarsi in un limite alla ricerca esatta.

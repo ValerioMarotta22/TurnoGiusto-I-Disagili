@@ -13,6 +13,24 @@ class AnalisiCoperturaServiceTest {
     private final VerificatoreVincoliUS07 vincoli = new VerificatoreVincoliUS07();
     private final AnalisiCoperturaService service = new AnalisiCoperturaService(vincoli);
 
+    @Test void setteFestiviRichiedonoDueCamerieriEIlMinimoSiTrovaRapidamente() {
+        // Caso riproducibile anche senza DB: 5 full-time, part-time da 20/20/24 ore.
+        // Le sole ore nominali farebbero sembrare sufficiente un unico full-time aggiuntivo.
+        List<Turno> turni = new ArrayList<>();
+        for (int giorno = 0; giorno < 7; giorno++) {
+            var data = LUNEDI.plusDays(giorno);
+            turni.add(new Turno(Servizio.PRANZO, Ruolo.CAMERIERE, data.atTime(11, 30), data.atTime(16, 0), 2, List.of()));
+            turni.add(new Turno(Servizio.CENA, Ruolo.CAMERIERE, data.atTime(18, 0), data.plusDays(1).atTime(0, 30), 5, List.of()));
+        }
+        List<Contratto> contratti = new ArrayList<>();
+        for (int id = 1; id <= 5; id++) contratti.add(contratto(id, TipoContratto.FULL_TIME, 40));
+        contratti.add(contratto(6, TipoContratto.PART_TIME, 20));
+        contratti.add(contratto(7, TipoContratto.PART_TIME, 20));
+        contratti.add(contratto(8, TipoContratto.PART_TIME, 24));
+        // Soglia volutamente larga: comprende anche la verifica della copertura dopo le assunzioni.
+        assertTimeout(Duration.ofSeconds(15), () -> verificaMinimo(turni, contratti, 1, 1));
+    }
+
     @Test void ventiOreRichiedonoUnPartTimeETrentatreUnFullTime() {
         var brevi = giorni(Ruolo.LAVAPIATTI, 5, 4, 1);
         verificaMinimo(brevi, List.of(), 0, 1);

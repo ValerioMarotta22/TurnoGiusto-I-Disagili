@@ -63,6 +63,12 @@ Quando sostituisce un elemento, un eventuale stato dimenticato viene ricalcolato
 il minimo delle assunzioni resta esatto. Non e stata aumentata la memoria dell'app.
 Diagnosi e verifiche sono descritte in [US06A-memoria.md](US06A-memoria.md).
 
+Dal 7 dicembre 2026 la ricerca usa anche limiti di capacita che combinano numero
+di servizi, durata e quota part-time, ed escludono le ore spendibili soltanto in
+servizi gia riempiti. Questi controlli scartano solo combinazioni dimostrate
+impossibili; l'obiettivo di assunzioni minime resta invariato. Misure e prova
+con sette festivi: [US06A-prestazioni.md](US06A-prestazioni.md).
+
 Il modello supportato ha al massimo 14 righe per ruolo: due servizi per giorno.
 Orari impossibili anche per un nuovo full-time o dati oltre questo modello producono
 un messaggio esplicito, lasciando la bozza visibile, senza inventare assunzioni risolutive.
