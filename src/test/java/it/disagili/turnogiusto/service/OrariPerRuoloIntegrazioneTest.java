@@ -32,7 +32,7 @@ class OrariPerRuoloIntegrazioneTest {
                 }
                 return fabbisogni;
             }
-        }, dipendenti, new DisponibilitaRepository(), new VerificatoreVincoliUS07());
+        }, dipendenti, new DisponibilitaRepository(), new VerificatoreVincoliUS07(), it.disagili.turnogiusto.support.AssenzeInMemoria.service());
     }
 
     private void verificaOrari(PianoSettimanale piano) {
@@ -58,7 +58,7 @@ class OrariPerRuoloIntegrazioneTest {
         var servizio = new ModificaPianoService(new PianoRepository() {
             @Override public List<AssegnazioneTurno> trovaConfinanti(LocalDate giorno) { return List.of(); }
             @Override public void salva(PianoSettimanale piano) { fail("La bozza non deve essere salvata"); }
-        }, persone, generatore::verificaProposta, generatore);
+        }, persone, generatore::verificaProposta, generatore, it.disagili.turnogiusto.support.AssenzeInMemoria.service());
         var esito = servizio.generaPiano(LUNEDI);
         verificaOrari(esito.piano());
         assertTrue(esito.controlloEseguito());
@@ -72,7 +72,7 @@ class OrariPerRuoloIntegrazioneTest {
         var generatore = generatore(persone);
         var servizio = new ModificaPianoService(new PianoRepository() {
             @Override public List<AssegnazioneTurno> trovaConfinanti(LocalDate giorno) { return List.of(); }
-        }, persone, generatore::verificaProposta, generatore);
+        }, persone, generatore::verificaProposta, generatore, it.disagili.turnogiusto.support.AssenzeInMemoria.service());
         // La seconda fascia rappresenta un vecchio piano: non viene convertita di nascosto.
         for (var fascia : List.of(OrariTurni.per(Ruolo.CUOCO, Servizio.CENA),
                 new OrarioServizio(LocalTime.of(18, 0), LocalTime.of(0, 30)))) {

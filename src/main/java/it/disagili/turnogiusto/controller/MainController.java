@@ -53,6 +53,8 @@ public class MainController {
     @FXML private Menu menuTurni;
     @FXML private Menu menuMieiTurni;
     @FXML private Menu menuLeMieDisponibilita;
+    @FXML private Menu menuLeMieRichieste;
+    @FXML private Menu menuValutazioneRichieste;
     @FXML private Menu menuAccount;
     @FXML private MenuItem voceGenera;
     @FXML private MenuItem voceModifica;
@@ -75,6 +77,8 @@ public class MainController {
         togliSeVietato(menuFabbisogno, Funzione.FABBISOGNO);
         togliSeVietato(menuMieiTurni, Funzione.I_MIEI_TURNI);
         togliSeVietato(menuLeMieDisponibilita, Funzione.LE_MIE_DISPONIBILITA);
+        togliSeVietato(menuLeMieRichieste, Funzione.LE_MIE_RICHIESTE);
+        togliSeVietato(menuValutazioneRichieste, Funzione.VALUTA_RICHIESTE);
         // Il menu Turni ha voci con permessi propri: si tolgono singolarmente, e il menu se resta vuoto.
         if (!consentita(Funzione.GENERA_PIANO)) {
             menuTurni.getItems().remove(voceGenera);
@@ -171,6 +175,20 @@ public class MainController {
     private void apriMieiTurni() {
         if (richiedi(Funzione.I_MIEI_TURNI)) {
             caricaSchermata("ui/miei-turni-view.fxml");
+        }
+    }
+
+    @FXML
+    private void apriLeMieRichieste() {
+        if (richiedi(Funzione.LE_MIE_RICHIESTE)) {
+            caricaSchermata("ui/richieste-assenza-view.fxml");
+        }
+    }
+
+    @FXML
+    private void apriValutazioneRichieste() {
+        if (richiedi(Funzione.VALUTA_RICHIESTE)) {
+            caricaSchermata("ui/valutazione-richieste-view.fxml");
         }
     }
 

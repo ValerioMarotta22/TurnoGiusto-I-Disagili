@@ -17,5 +17,9 @@ public enum Funzione {
     /** I propri turni della settimana. */
     I_MIEI_TURNI,
     /** Confronto dei turni serali e nel weekend tra i dipendenti (US-20). */
-    CONFRONTO_EQUITA
+    CONFRONTO_EQUITA,
+    /** Invio e consultazione delle proprie richieste ferie/permessi (US10). */
+    LE_MIE_RICHIESTE,
+    /** Approvazione o rifiuto delle richieste da parte del titolare (US11). */
+    VALUTA_RICHIESTE
 }
