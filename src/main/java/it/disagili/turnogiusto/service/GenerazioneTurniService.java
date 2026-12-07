@@ -1,6 +1,7 @@
 package it.disagili.turnogiusto.service;
 
 import it.disagili.turnogiusto.model.AssegnazioneTurno;
+import it.disagili.turnogiusto.model.Assenza;
 import it.disagili.turnogiusto.model.Contratto;
 import it.disagili.turnogiusto.model.Dipendente;
 import it.disagili.turnogiusto.model.Disponibilita;
@@ -13,6 +14,7 @@ import it.disagili.turnogiusto.model.Servizio;
 import it.disagili.turnogiusto.model.TipoContratto;
 import it.disagili.turnogiusto.model.TipoGiorno;
 import it.disagili.turnogiusto.model.Turno;
+import it.disagili.turnogiusto.model.SuggerimentoAssunzione;
 import it.disagili.turnogiusto.repository.DipendenteRepository;
 import it.disagili.turnogiusto.repository.DisponibilitaRepository;
 import it.disagili.turnogiusto.repository.FabbisognoRepository;
@@ -37,6 +39,7 @@ public class GenerazioneTurniService {
     private final DipendenteRepository dipendenti;
     private final DisponibilitaRepository disponibilita;
     private final VerificatorePropostaTurni verificatore;
+    private final AssenzaService assenze;
 
     /** Senza controlli sui vincoli: serve ai test dell'algoritmo. L'applicazione usa {@link #conVincoli()}. */
     public GenerazioneTurniService() {
@@ -59,18 +62,33 @@ public class GenerazioneTurniService {
     /** Permette ai test del service di fornire le letture in memoria. */
     GenerazioneTurniService(FabbisognoRepository fabbisogni, DipendenteRepository dipendenti,
                             DisponibilitaRepository disponibilita, VerificatorePropostaTurni verificatore) {
+        this(fabbisogni, dipendenti, disponibilita, verificatore, new AssenzaService());
+    }
+
+    GenerazioneTurniService(FabbisognoRepository fabbisogni, DipendenteRepository dipendenti,
+                            DisponibilitaRepository disponibilita, VerificatorePropostaTurni verificatore,
+                            AssenzaService assenze) {
         this.fabbisogni = fabbisogni;
         this.dipendenti = dipendenti;
         this.disponibilita = disponibilita;
         this.verificatore = verificatore;
+        this.assenze = assenze;
     }
 
     /** Restituisce il piano e i dati necessari per mostrarlo, compreso lo stato della verifica. */
     public record Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
-                        boolean controlloEseguito, List<String> violazioni) {
+                        boolean controlloEseguito, List<String> violazioni,
+                        List<SuggerimentoAssunzione> assunzioni, List<String> problemiCopertura) {
+        // Compatibilita con i chiamanti e i test delle altre user story.
+        public Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
+                     boolean controlloEseguito, List<String> violazioni) {
+            this(piano, nomiDipendenti, controlloEseguito, violazioni, List.of(), List.of());
+        }
         public Esito {
             nomiDipendenti = Map.copyOf(nomiDipendenti);
             violazioni = List.copyOf(violazioni);
+            assunzioni = List.copyOf(assunzioni);
+            problemiCopertura = List.copyOf(problemiCopertura);
         }
     }
 
@@ -109,6 +127,10 @@ public class GenerazioneTurniService {
         }
 
         List<Turno> richiesti = creaTurniRichiesti(lunedi, orari, giorniFestivi, fabbisogni.trovaTutti());
+        // Il turno di domenica puo terminare lunedi: leggiamo fino alla fine reale dell'ultimo turno.
+        LocalDateTime finePeriodo = richiesti.stream().map(Turno::fine).max(Comparator.naturalOrder())
+                .orElse(lunedi.plusWeeks(1).atStartOfDay());
+        List<Assenza> indisponibilita = assenze.trovaNelPeriodo(lunedi.atStartOfDay(), finePeriodo);
         DatiDipendenti dati = caricaDipendenti(lunedi, richiesti, storico);
         Map<Integer, List<Disponibilita>> finestrePerDipendente = new HashMap<>();
         List<Turno> turni = new ArrayList<>();
@@ -128,6 +150,7 @@ public class GenerazioneTurniService {
                 AssegnazioneTurno candidata = new AssegnazioneTurno(dipendente.getId(),
                         richiesto.inizio(), richiesto.fine());
                 if (haSovrapposizioni(candidata, proposta) || haSovrapposizioni(candidata, storico)
+                        || assente(candidata, indisponibilita)
                         || !copreTurno(dipendente, candidata, finestrePerDipendente)) {
                     continue;
                 }
@@ -153,6 +176,8 @@ public class GenerazioneTurniService {
         }
 
         PianoSettimanale piano = new PianoSettimanale(lunedi, turni);
+        List<SuggerimentoAssunzione> assunzioni = List.of();
+        List<String> problemiCopertura = List.of();
         if (piano.postiScoperti() > 0) {
             List<List<Integer>> candidati = new ArrayList<>();
             for (Turno turno : turni) {
@@ -163,6 +188,7 @@ public class GenerazioneTurniService {
                     if (dipendente.getRuolo() == turno.ruolo() && contratto != null
                             && contratto.isValidoIl(turno.inizio().toLocalDate())
                             && !haSovrapposizioni(candidata, storico)
+                            && !assente(candidata, indisponibilita)
                             && copreTurno(dipendente, candidata, finestrePerDipendente)) {
                         idonei.add(dipendente.getId());
                     }
@@ -176,9 +202,15 @@ public class GenerazioneTurniService {
                 }
                 return verificatore == null || verifica(tentativo, storico, dati.contratti()).isEmpty();
             }).ottimizza(piano);
+            if (piano.postiScoperti() > 0 && verificatore instanceof VerificatoreVincoliUS07 us07) {
+                var analisi = new AnalisiCoperturaService(us07).analizza(piano, candidati, dati.contratti(), storico);
+                piano = analisi.piano();
+                assunzioni = analisi.assunzioni();
+                problemiCopertura = analisi.problemi();
+            }
         }
         List<String> violazioni = verificatore == null ? List.of() : verifica(piano, storico, dati.contratti());
-        return new Esito(piano, dati.nomi(), verificatore != null, violazioni);
+        return new Esito(piano, dati.nomi(), verificatore != null, violazioni, assunzioni, problemiCopertura);
     }
 
     /** Verifica il piano completo risultante da una modifica, con i contratti riletti dal database. */
@@ -266,6 +298,11 @@ public class GenerazioneTurniService {
             }
         }
         return false;
+    }
+
+    private boolean assente(AssegnazioneTurno turno, List<Assenza> indisponibilita) {
+        return indisponibilita.stream().anyMatch(a -> a.dipendenteId() == turno.dipendenteId()
+                && a.siSovrappone(turno.inizio(), turno.fine()));
     }
 
     private List<AssegnazioneTurno> copiaConfinanti(LocalDate lunedi, List<AssegnazioneTurno> confinanti) {

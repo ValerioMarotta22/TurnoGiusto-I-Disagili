@@ -47,8 +47,8 @@ class DatabaseTest {
                 tabelle.add(rs.getString(1));
             }
         }
-        assertEquals(Set.of("assegnazione_turno", "contratto", "dipendente", "disponibilita", "fabbisogno", "piano", "piano_festivo", "turno", "utente"), tabelle,
-                "Lo schema del database deve corrispondere a db/init/01_schema.sql");
+        assertEquals(Set.of("assenza", "assegnazione_turno", "contratto", "dipendente", "disponibilita", "fabbisogno", "piano", "piano_festivo", "richiesta_assenza", "turno", "utente"), tabelle,
+                "Lo schema del database deve corrispondere agli script in db/init");
     }
 
     /** Le colonne ENUM del database devono avere gli stessi valori dell'enum Java Ruolo. */

@@ -2,6 +2,7 @@ package it.disagili.turnogiusto.service;
 
 // --- IMPORT -------------------------------------------------------------
 import it.disagili.turnogiusto.model.AssegnazioneTurno;
+import it.disagili.turnogiusto.model.Assenza;
 import it.disagili.turnogiusto.model.Dipendente;
 import it.disagili.turnogiusto.model.PianoSettimanale;
 import it.disagili.turnogiusto.model.Servizio;
@@ -12,6 +13,8 @@ import it.disagili.turnogiusto.service.vincoli.VerificatoreVincoliUS07;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,6 +38,8 @@ import java.util.regex.Matcher;
  *   - il nuovo dipendente esiste, ha il ruolo della riga e un contratto valido nel giorno del turno;
  *   - non e' gia' in quella riga e non ha un altro turno che si sovrappone;
  *   - per i part-time, le disponibilita coprono l'intero turno.
+ *   - nessuna assenza approvata/validata si sovrappone al turno, anche oltre mezzanotte.
+ * Il salvataggio rilegge le assenze e blocca le assegnazioni incompatibili, senza cambiare il piano.
  * Le regole di US07 (11 ore di riposo, monte ore...) invece NON bloccano: si mostrano come
  * violazioni e decide il titolare, come dice il criterio di US07.
  */
@@ -62,6 +67,7 @@ public class ModificaPianoService {
     private final VerificaPiano verificaPiano;
     private final GenerazioneTurniService generazione; // null nei test che non generano piani
     private final GenerazioneTurniService controlloDisponibilita;
+    private final AssenzaService assenze;
 
     // Configurazione normale: usa i controlli di Antonio (US07) tramite l'adattatore.
     public ModificaPianoService() {
@@ -86,11 +92,18 @@ public class ModificaPianoService {
 
     ModificaPianoService(PianoRepository piani, DipendenteRepository dipendenti, VerificaPiano verificaPiano,
                          GenerazioneTurniService generazione) {
+        this(piani, dipendenti, verificaPiano, generazione, new AssenzaService());
+    }
+
+    // Anche le assenze si possono fornire in memoria nei test, senza disattivare il controllo nell'app.
+    ModificaPianoService(PianoRepository piani, DipendenteRepository dipendenti, VerificaPiano verificaPiano,
+                         GenerazioneTurniService generazione, AssenzaService assenze) {
         this.piani = Objects.requireNonNull(piani);
         this.dipendenti = Objects.requireNonNull(dipendenti);
         this.verificaPiano = Objects.requireNonNull(verificaPiano);
         this.generazione = generazione;
         this.controlloDisponibilita = generazione != null ? generazione : new GenerazioneTurniService();
+        this.assenze = Objects.requireNonNull(assenze);
     }
 
     // ======================================================================
@@ -104,17 +117,61 @@ public class ModificaPianoService {
 
     // scrive il piano sul database (sostituisce quello della stessa settimana)
     public void salva(PianoSettimanale piano) throws SQLException {
+        richiediAssegnatiDisponibili(piano);
         piani.salva(piano);
     }
 
     // scrive il piano insieme ai giorni segnati come festivi (cosi' alla riapertura si ritrovano)
     public void salva(PianoSettimanale piano, Set<LocalDate> festivi) throws SQLException {
+        richiediAssegnatiDisponibili(piano);
         piani.salva(piano, festivi);
     }
 
     // i festivi salvati con il piano di quella settimana (vuoto se non ce ne sono)
     public Set<LocalDate> festivi(LocalDate lunedi) throws SQLException {
         return piani.trovaFestivi(lunedi);
+    }
+
+    /** Riepilogo della settimana, compresa la coda notturna dell'eventuale piano caricato. */
+    public List<Assenza> assenzeSettimana(LocalDate lunedi, PianoSettimanale piano) throws SQLException {
+        PianoSettimanale.verificaInizioSettimana(lunedi);
+        if (piano != null && !piano.inizioSettimana().equals(lunedi)) {
+            throw new IllegalArgumentException("Il piano non appartiene alla settimana indicata.");
+        }
+        LocalDateTime fine = lunedi.plusWeeks(1).atStartOfDay();
+        if (piano != null) {
+            LocalDateTime ultimaFine = piano.turni().stream().map(Turno::fine)
+                    .max(Comparator.naturalOrder()).orElse(fine);
+            if (ultimaFine.isAfter(fine)) fine = ultimaFine;
+        }
+        return assenze.trovaNelPeriodo(lunedi.atStartOfDay(), fine);
+    }
+
+    // Le assenze vengono rilette anche al salvataggio: possono essere approvate dopo l'apertura del piano.
+    private void richiediAssegnatiDisponibili(PianoSettimanale piano) throws SQLException {
+        List<String> conflitti = avvisiAssenze(piano);
+        if (!conflitti.isEmpty()) {
+            throw new IllegalStateException("Piano non salvato: sostituisci i dipendenti assenti. "
+                    + String.join("; ", conflitti));
+        }
+    }
+
+    private List<String> avvisiAssenze(PianoSettimanale piano) throws SQLException {
+        List<Assenza> periodi = assenzeSettimana(piano.inizioSettimana(), piano);
+        if (periodi.isEmpty()) return List.of();
+        Map<Integer, String> nomi = nomiDipendenti(piano.inizioSettimana());
+        List<String> avvisi = new ArrayList<>();
+        for (Turno turno : piano.turni()) {
+            for (AssegnazioneTurno assegnato : turno.assegnazioni()) {
+                if (periodi.stream().anyMatch(a -> a.dipendenteId() == assegnato.dipendenteId()
+                        && a.siSovrappone(turno.inizio(), turno.fine()))) {
+                    avvisi.add("Assenza da risolvere: " + nomi.getOrDefault(assegnato.dipendenteId(),
+                            "Dipendente " + assegnato.dipendenteId()) + " - " + turno.inizio().format(GIORNO)
+                            + " " + turno.servizio() + ", " + turno.ruolo());
+                }
+            }
+        }
+        return avvisi;
     }
 
     // ======================================================================
@@ -155,6 +212,7 @@ public class ModificaPianoService {
     public Esito verifica(PianoSettimanale piano) throws SQLException {
         // Gli avvisi sul fabbisogno non dipendono dai controlli di US07: si calcolano sempre, dal piano.
         List<String> fabbisogno = avvisiFabbisogno(piano);
+        fabbisogno.addAll(avvisiAssenze(piano));
         try {
             // Le assegnazioni "confinanti" (giorno prima e dopo la settimana) si leggono dal database.
             List<AssegnazioneTurno> confinanti = piani.trovaConfinanti(piano.inizioSettimana());
@@ -225,10 +283,13 @@ public class ModificaPianoService {
         Turno attuale = piano.turni().get(indice);
 
         List<Dipendente> risultato = new ArrayList<>();
+        List<Assenza> indisponibili = assenze.trovaNelPeriodo(attuale.inizio(), attuale.fine());
         // trovaTutti(giorno) restituisce ogni dipendente con il contratto valido in quel giorno (o null).
         for (Dipendente dipendente : dipendenti.trovaTutti(attuale.inizio().toLocalDate())) {
             boolean idoneo = dipendente.getRuolo() == attuale.ruolo()
                     && dipendente.getContratto() != null
+                    && dipendente.getContratto().isValidoIl(attuale.inizio().toLocalDate())
+                    && indisponibili.stream().noneMatch(a -> a.dipendenteId() == dipendente.getId())
                     && !giaNellaRiga(attuale, dipendente.getId())
                     && !sovrappostoAltrove(piano, indice, attuale, dipendente.getId())
                     && controlloDisponibilita.copreDisponibilita(dipendente,
@@ -289,7 +350,7 @@ public class ModificaPianoService {
             throw new ModificaPianoException(nuovo.getNomeCompleto() + " è " + nuovo.getRuolo()
                     + ": questo turno richiede " + attuale.ruolo());
         }
-        if (nuovo.getContratto() == null) {
+        if (nuovo.getContratto() == null || !nuovo.getContratto().isValidoIl(attuale.inizio().toLocalDate())) {
             throw new ModificaPianoException(nuovo.getNomeCompleto()
                     + " non ha un contratto valido nel giorno del turno");
         }
@@ -299,6 +360,12 @@ public class ModificaPianoService {
         if (sovrappostoAltrove(piano, indice, attuale, nuovoId)) {
             throw new ModificaPianoException(nuovo.getNomeCompleto()
                     + " ha già un altro turno che si sovrappone a questo");
+        }
+
+        // Ricontrollo dopo la scelta nel menu: una nuova approvazione puo aver cambiato la disponibilita.
+        if (!assenze.disponibile(nuovoId, attuale.inizio(), attuale.fine())) {
+            throw new ModificaPianoException(nuovo.getNomeCompleto()
+                    + " è assente nell'orario del turno (ferie, permesso o malattia).");
         }
 
         if (!controlloDisponibilita.copreDisponibilita(nuovo,

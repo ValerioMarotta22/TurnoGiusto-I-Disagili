@@ -15,5 +15,9 @@ public enum Funzione {
     /** Le proprie fasce di disponibilita' (solo i dipendenti part-time). */
     LE_MIE_DISPONIBILITA,
     /** I propri turni della settimana. */
-    I_MIEI_TURNI
+    I_MIEI_TURNI,
+    /** Invio e consultazione delle proprie richieste ferie/permessi (US10). */
+    LE_MIE_RICHIESTE,
+    /** Approvazione o rifiuto delle richieste da parte del titolare (US11). */
+    VALUTA_RICHIESTE
 }
