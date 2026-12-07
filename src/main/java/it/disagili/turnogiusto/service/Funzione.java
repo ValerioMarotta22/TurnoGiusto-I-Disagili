@@ -15,5 +15,7 @@ public enum Funzione {
     /** Le proprie fasce di disponibilita' (solo i dipendenti part-time). */
     LE_MIE_DISPONIBILITA,
     /** I propri turni della settimana. */
-    I_MIEI_TURNI
+    I_MIEI_TURNI,
+    /** Confronto dei turni serali e nel weekend tra i dipendenti (US-20). */
+    CONFRONTO_EQUITA
 }

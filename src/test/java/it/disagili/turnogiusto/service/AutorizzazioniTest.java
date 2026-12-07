@@ -29,7 +29,7 @@ class AutorizzazioniTest {
     @Test
     void ilTitolareGestisceTuttoTranneLePagineDelDipendente() {
         assertEquals(EnumSet.of(Funzione.GESTIONE_DIPENDENTI, Funzione.DISPONIBILITA_PART_TIME, Funzione.FABBISOGNO,
-                Funzione.GENERA_PIANO, Funzione.MODIFICA_PIANO), consentite(TITOLARE));
+                Funzione.GENERA_PIANO, Funzione.MODIFICA_PIANO, Funzione.CONFRONTO_EQUITA), consentite(TITOLARE));
     }
 
     @Test
@@ -50,6 +50,7 @@ class AutorizzazioniTest {
             assertFalse(Autorizzazioni.consentita(dipendente, Funzione.MODIFICA_PIANO));
             assertFalse(Autorizzazioni.consentita(dipendente, Funzione.GESTIONE_DIPENDENTI));
             assertFalse(Autorizzazioni.consentita(dipendente, Funzione.FABBISOGNO));
+            assertFalse(Autorizzazioni.consentita(dipendente, Funzione.CONFRONTO_EQUITA));
         }
     }
 

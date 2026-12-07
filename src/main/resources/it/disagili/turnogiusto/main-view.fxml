@@ -47,6 +47,7 @@
             <Menu fx:id="menuTurni" text="Turni">
                 <MenuItem fx:id="voceGenera" text="Genera piano settimanale" onAction="#apriGenerazioneTurni"/>
                 <MenuItem fx:id="voceModifica" text="Modifica piano settimanale" onAction="#apriModificaPiano"/>
+                <MenuItem fx:id="voceConfronto" text="Confronto serali e weekend" onAction="#apriConfrontoEquita"/>
             </Menu>
             <Menu fx:id="menuMieiTurni" text="I miei turni">
                 <MenuItem text="Il mio piano settimanale" onAction="#apriMieiTurni"/>
