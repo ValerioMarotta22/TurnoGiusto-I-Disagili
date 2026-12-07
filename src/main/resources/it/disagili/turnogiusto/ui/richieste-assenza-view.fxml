@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox spacing="12" stylesheets="@disponibilita.css" styleClass="pagina"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="it.disagili.turnogiusto.ui.RichiesteAssenzaController">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <Label text="Le mie richieste di ferie e permessi" styleClass="titolo"/>
+    <Label fx:id="statoModulo" text="Nuova richiesta" styleClass="sottotitolo"/>
+    <Label text="Scegli date da oggi in avanti. Ferie: primo e ultimo giorno incluso. Permesso: indica anche gli orari." wrapText="true"/>
+    <FlowPane hgap="10" vgap="8">
+        <Label text="Tipo"/><ComboBox fx:id="tipo" accessibleText="Tipo richiesta"/>
+        <Label text="Dal"/><DatePicker fx:id="dal" editable="false" prefWidth="145" accessibleText="Data inizio"/>
+        <TextField fx:id="oraInizio" text="09:00" prefWidth="70" accessibleText="Ora inizio"/>
+        <Label text="Al"/><DatePicker fx:id="al" editable="false" prefWidth="145" accessibleText="Data fine"/>
+        <TextField fx:id="oraFine" text="10:00" prefWidth="70" accessibleText="Ora fine"/>
+    </FlowPane>
+    <VBox spacing="6">
+        <Label text="Motivi rapidi — scegli un suggerimento o scrivi liberamente" styleClass="nota"/>
+        <FlowPane fx:id="motiviRapidi" hgap="8" vgap="8">
+            <Button text="Motivi personali" onAction="#onMotivoPredefinito" styleClass="motivo-predefinito"/>
+            <Button text="Impegni familiari" onAction="#onMotivoPredefinito" styleClass="motivo-predefinito"/>
+            <Button text="Appuntamento personale" onAction="#onMotivoPredefinito" styleClass="motivo-predefinito"/>
+            <Button text="Necessità organizzative" onAction="#onMotivoPredefinito" styleClass="motivo-predefinito"/>
+        </FlowPane>
+    </VBox>
+    <TextArea fx:id="motivo" promptText="Motivo (facoltativo, massimo 1000 caratteri)" prefRowCount="2" wrapText="true" accessibleText="Motivo richiesta"/>
+    <HBox spacing="10">
+        <Button fx:id="invia" text="Invia richiesta" onAction="#onInvia" styleClass="principale"/>
+        <Button fx:id="annullaModifica" text="Annulla modifica" onAction="#onAnnullaModifica" disable="true"/>
+        <Button fx:id="aggiorna" text="Aggiorna esiti" onAction="#onAggiorna"/>
+    </HBox>
+    <TableView fx:id="tabella" minHeight="160" VBox.vgrow="ALWAYS"/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Button fx:id="modifica" text="Modifica richiesta" onAction="#onModifica" disable="true"/>
+        <Button fx:id="elimina" text="Elimina richiesta" onAction="#onElimina" disable="true"/>
+        <Label text="Puoi modificare o eliminare richieste in attesa o rifiutate. Solo le approvate sono bloccate." wrapText="true"/>
+    </HBox>
+    <Label fx:id="messaggio" wrapText="true" styleClass="stato"/>
+</VBox>

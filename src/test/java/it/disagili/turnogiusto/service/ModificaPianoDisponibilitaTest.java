@@ -62,6 +62,6 @@ class ModificaPianoDisponibilitaTest {
             @Override public List<AssegnazioneTurno> trovaConfinanti(LocalDate lunedi) { return List.of(); }
         };
         var generazione = new GenerazioneTurniService(new FabbisognoRepository(), persone, disponibilita, null);
-        return new ModificaPianoService(piani, persone, (p, confini) -> List.of(), generazione);
+        return new ModificaPianoService(piani, persone, (p, confini) -> List.of(), generazione, it.disagili.turnogiusto.support.AssenzeInMemoria.service());
     }
 }

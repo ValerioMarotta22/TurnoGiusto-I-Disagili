@@ -54,6 +54,12 @@
             <Menu fx:id="menuLeMieDisponibilita" text="Le mie disponibilità">
                 <MenuItem text="Gestisci le mie fasce" onAction="#apriLeMieDisponibilita"/>
             </Menu>
+            <Menu fx:id="menuLeMieRichieste" text="Le mie richieste">
+                <MenuItem text="Ferie e permessi" onAction="#apriLeMieRichieste"/>
+            </Menu>
+            <Menu fx:id="menuValutazioneRichieste" text="Richieste ferie e permessi">
+                <MenuItem text="Valuta richieste" onAction="#apriValutazioneRichieste"/>
+            </Menu>
             <Menu fx:id="menuAccount" text="Account">
                 <MenuItem fx:id="voceUtente" text="Nessun utente collegato" disable="true"/>
                 <SeparatorMenuItem/>

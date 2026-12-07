@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox spacing="12" stylesheets="@disponibilita.css" styleClass="pagina"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="it.disagili.turnogiusto.ui.ValutazioneRichiesteController">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <Label text="Valutazione ferie e permessi" styleClass="titolo"/>
+    <Label text="Le richieste in attesa sono mostrate per prime. L'approvazione registra l'assenza per il generatore; i piani già salvati restano da verificare." wrapText="true"/>
+    <Button fx:id="aggiorna" text="Aggiorna richieste" onAction="#onAggiorna"/>
+    <TableView fx:id="tabella" minHeight="180" VBox.vgrow="ALWAYS"/>
+    <TextArea fx:id="nota" promptText="Nota per il dipendente (facoltativa, massimo 1000 caratteri)" prefRowCount="2" wrapText="true" accessibleText="Nota di valutazione"/>
+    <HBox spacing="10">
+        <Button fx:id="approva" text="Approva" onAction="#onApprova" styleClass="principale"/>
+        <Button fx:id="rifiuta" text="Rifiuta" onAction="#onRifiuta"/>
+    </HBox>
+    <Label fx:id="messaggio" wrapText="true" styleClass="stato"/>
+</VBox>
