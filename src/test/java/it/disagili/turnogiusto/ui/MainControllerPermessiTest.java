@@ -84,14 +84,14 @@ class MainControllerPermessiTest {
     void ilDipendentePartTimeVedeSoloIlSuoMenu() throws Exception {
         apriComplessivamente(PART_TIME);
 
-        assertEquals(List.of("I miei turni", "Le mie disponibilità", "Le mie richieste", "Account"), menu());
+        assertEquals(List.of("Richieste certificati", "I miei turni", "Le mie disponibilità", "Le mie richieste", "Account"), menu());
     }
 
     @Test
     void ilDipendenteATempoPienoVedeSoloITuoiTurni() throws Exception {
         apriComplessivamente(TEMPO_PIENO);
 
-        assertEquals(List.of("I miei turni", "Le mie richieste", "Account"), menu());
+        assertEquals(List.of("Richieste certificati", "I miei turni", "Le mie richieste", "Account"), menu());
     }
 
     @Test

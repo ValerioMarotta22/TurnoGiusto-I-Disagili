@@ -2,6 +2,7 @@ package it.disagili.turnogiusto.repository;
 
 // --- IMPORT -------------------------------------------------------------
 import it.disagili.turnogiusto.model.AssegnazioneTurno;
+import it.disagili.turnogiusto.model.AssegnazioneCaposala;
 import it.disagili.turnogiusto.model.PianoSettimanale;
 import it.disagili.turnogiusto.model.Ruolo;
 import it.disagili.turnogiusto.model.Servizio;
@@ -98,12 +99,19 @@ public class PianoRepository {
 
                 // PASSO 4b - i giorni festivi della settimana (quelli vecchi sono spariti con il DELETE del piano).
                 inserisciFestivi(connessione, pianoId, festivi);
+                // US22: stessa connessione e stessa transazione del piano.
+                // Un errore sugli incarichi annulla anche la sostituzione del vecchio piano.
+                inserisciCaposala(connessione, pianoId, piano.caposala());
 
                 // PASSO 5 - tutto e' andato bene: rendo definitivo.
                 connessione.commit();
             } catch (SQLException | RuntimeException errore) {
                 // Qualcosa e' fallito (per esempio un dipendente che non esiste): annullo tutto.
-                connessione.rollback();
+                try {
+                    connessione.rollback();
+                } catch (SQLException erroreRollback) {
+                    errore.addSuppressed(erroreRollback);
+                }
                 throw errore;
             } finally {
                 connessione.setAutoCommit(autoCommitPrecedente);
@@ -119,6 +127,44 @@ public class PianoRepository {
             inserisci.executeUpdate();
             return idGenerato(inserisci);
         }
+    }
+
+    private void inserisciCaposala(Connection connessione, int pianoId,
+                                   List<AssegnazioneCaposala> incarichi) throws SQLException {
+        try (PreparedStatement statement = connessione.prepareStatement("""
+                INSERT INTO assegnazione_caposala (piano_id, giorno, servizio, dipendente_id, confermato)
+                VALUES (?, ?, ?, ?, ?)
+                """)) {
+            for (var incarico : incarichi) {
+                statement.setInt(1, pianoId);
+                statement.setObject(2, incarico.giorno());
+                statement.setString(3, incarico.servizio().name());
+                statement.setInt(4, incarico.dipendenteId());
+                statement.setBoolean(5, incarico.confermato());
+                statement.addBatch();
+            }
+            statement.executeBatch();
+        }
+    }
+
+    private List<AssegnazioneCaposala> leggiCaposala(Connection connessione, int pianoId) throws SQLException {
+        var risultato = new ArrayList<AssegnazioneCaposala>();
+        // Nessun join con assegnazione_turno: un incarico diventato non valido
+        // deve essere riletto ugualmente, per mostrarne l'avviso al titolare.
+        try (PreparedStatement statement = connessione.prepareStatement("""
+                SELECT giorno, servizio, dipendente_id, confermato
+                FROM assegnazione_caposala WHERE piano_id = ? ORDER BY giorno, servizio
+                """)) {
+            statement.setInt(1, pianoId);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    risultato.add(new AssegnazioneCaposala(rs.getObject("giorno", LocalDate.class),
+                            Servizio.valueOf(rs.getString("servizio")), rs.getInt("dipendente_id"),
+                            rs.getBoolean("confermato")));
+                }
+            }
+        }
+        return risultato;
     }
 
     private void inserisciFestivi(Connection connessione, int pianoId, Set<LocalDate> festivi) throws SQLException {
@@ -270,7 +316,7 @@ public class PianoRepository {
                 turni.add(new Turno(riga.servizio, riga.ruolo, riga.inizio, riga.fine,
                         riga.postiRichiesti, assegnazioni));
             }
-            return Optional.of(new PianoSettimanale(lunedi, turni));
+            return Optional.of(new PianoSettimanale(lunedi, turni, leggiCaposala(connessione, pianoId)));
         }
     }
 

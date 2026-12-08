@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.RichiesteMalattiaController"
+      spacing="16" prefWidth="800" prefHeight="500">
+    <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+    <Label text="Inviare richiesta certificato" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
+    <HBox spacing="12">
+        <Button fx:id="nuova" text="Invia nuova richiesta" onAction="#onNuova"/>
+        <Button fx:id="aggiorna" text="Aggiorna" onAction="#onAggiorna"/>
+    </HBox>
+    <Label text="Clicca una richiesta per vedere il dettaglio e i certificati."/>
+    <TableView fx:id="tabella" fixedCellSize="48" style="-fx-font-size: 16px;" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="titoloColonna" text="Titolo della richiesta" prefWidth="410"/>
+            <TableColumn fx:id="invioColonna" text="Data di invio" prefWidth="180"/>
+            <TableColumn fx:id="statoColonna" text="Stato" prefWidth="110"/>
+        </columns>
+    </TableView>
+    <Label fx:id="messaggio" wrapText="true"/>
+</VBox>

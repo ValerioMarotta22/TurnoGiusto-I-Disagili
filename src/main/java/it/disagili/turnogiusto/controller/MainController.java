@@ -52,6 +52,7 @@ public class MainController {
     @FXML private Menu menuFabbisogno;
     @FXML private Menu menuTurni;
     @FXML private Menu menuMieiTurni;
+    @FXML private Menu menuRichiesteCertificati;
     @FXML private Menu menuLeMieDisponibilita;
     @FXML private Menu menuLeMieRichieste;
     @FXML private Menu menuValutazioneRichieste;
@@ -75,6 +76,7 @@ public class MainController {
         togliSeVietato(menuDisponibilita, Funzione.DISPONIBILITA_PART_TIME);
         togliSeVietato(menuFabbisogno, Funzione.FABBISOGNO);
         togliSeVietato(menuMieiTurni, Funzione.I_MIEI_TURNI);
+        togliSeVietato(menuRichiesteCertificati, Funzione.LE_MIE_RICHIESTE_MALATTIA);
         togliSeVietato(menuLeMieDisponibilita, Funzione.LE_MIE_DISPONIBILITA);
         togliSeVietato(menuLeMieRichieste, Funzione.LE_MIE_RICHIESTE);
         togliSeVietato(menuValutazioneRichieste, Funzione.VALUTA_RICHIESTE);
@@ -155,6 +157,14 @@ public class MainController {
     private void apriDipendenti() {
         if (richiedi(Funzione.GESTIONE_DIPENDENTI)) {
             caricaSchermata("ui/elenco-dipendenti.fxml");
+        }
+    }
+
+    /** US17: il permesso viene ricontrollato anche all'apertura della pagina personale. */
+    @FXML
+    private void apriRichiesteCertificati() {
+        if (richiedi(Funzione.LE_MIE_RICHIESTE_MALATTIA)) {
+            caricaSchermata("ui/richieste-malattia-view.fxml");
         }
     }
 

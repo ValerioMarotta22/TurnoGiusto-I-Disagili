@@ -34,6 +34,8 @@
             <TableColumn fx:id="servizioColonna" text="Servizio" prefWidth="110" sortable="false"/>
             <TableColumn fx:id="orarioColonna" text="Orario" prefWidth="150" sortable="false"/>
             <TableColumn fx:id="ruoloColonna" text="Ruolo" prefWidth="150" sortable="false"/>
+            <!-- Incarico del servizio, non un posto o ore aggiuntive. -->
+            <TableColumn fx:id="caposalaColonna" text="Caposala" prefWidth="230" sortable="false"/>
         </columns>
     </TableView>
 

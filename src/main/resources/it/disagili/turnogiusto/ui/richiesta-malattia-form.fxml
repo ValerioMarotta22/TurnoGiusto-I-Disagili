@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.RichiestaMalattiaFormController"
+      spacing="16" prefWidth="600" prefHeight="440">
+    <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+    <Label fx:id="intestazione" text="Invia nuova richiesta" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
+    <Label text="Indica il periodo di malattia e allega il certificato in PDF." wrapText="true"/>
+    <GridPane hgap="16" vgap="14">
+        <columnConstraints>
+            <ColumnConstraints minWidth="120"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+        <Label text="Titolo / motivazione" labelFor="$titolo" GridPane.rowIndex="0"/>
+        <TextField fx:id="titolo" promptText="Motivazione generale (massimo 200 caratteri)" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+        <Label text="Data di inizio" labelFor="$dataInizio" GridPane.rowIndex="1"/>
+        <DatePicker fx:id="dataInizio" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+        <Label text="Data di fine" labelFor="$dataFine" GridPane.rowIndex="2"/>
+        <DatePicker fx:id="dataFine" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+        <Label text="Certificato PDF" GridPane.rowIndex="3"/>
+        <VBox spacing="8" GridPane.columnIndex="1" GridPane.rowIndex="3">
+            <Button fx:id="allega" text="Allega PDF" onAction="#onAllega"/>
+            <Label fx:id="documento" text="Nessun PDF selezionato" wrapText="true"/>
+            <Label text="Dimensione massima: 5 MiB"/>
+        </VBox>
+    </GridPane>
+    <Label fx:id="messaggio" wrapText="true" minHeight="40"/>
+    <HBox spacing="12" alignment="CENTER_RIGHT">
+        <Button fx:id="annulla" text="Annulla" onAction="#onAnnulla"/>
+        <Button fx:id="invia" text="Invia" defaultButton="true" onAction="#onInvia"/>
+    </HBox>
+</VBox>

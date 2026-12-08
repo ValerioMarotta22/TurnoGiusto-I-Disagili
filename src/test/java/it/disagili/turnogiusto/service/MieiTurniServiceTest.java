@@ -24,6 +24,63 @@ class MieiTurniServiceTest {
     private static final LocalDate LUNEDI = LocalDate.of(2026, 11, 30);
     private static final int ANNA = 5, SARA = 4, LUCA = 3;
 
+    @Test
+    void unaPropostaNonVieneMostrataComeIncaricoAlDipendente() throws SQLException {
+        var cena = riga(Servizio.CENA, Ruolo.CAMERIERE, LUNEDI.atTime(18, 0), 6, ANNA, SARA);
+        var proposta = new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI, Servizio.CENA, ANNA, false);
+        var piano = new PianoSettimanale(LUNEDI, List.of(cena), List.of(proposta));
+        // Sia il candidato sia i colleghi devono attendere la scelta del titolare.
+        for (int id : new int[]{ANNA, SARA}) {
+            var risultato = servizioConIncarichi(piano).turniDi(id, LUNEDI);
+            assertTrue(risultato.caposala().isEmpty());
+            assertEquals(List.of(cena), risultato.turni());
+            assertEquals(Duration.ofHours(6), risultato.durata());
+        }
+        var confermato = new PianoSettimanale(LUNEDI, List.of(cena), List.of(
+                new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI, Servizio.CENA, ANNA, true)));
+        assertEquals(ANNA, servizioConIncarichi(confermato).turniDi(SARA, LUNEDI)
+                .caposala().getFirst().dipendenteId());
+    }
+
+    @Test
+    void ilCaposalaEVisibileAncheAgliAltriRuoliSoloNeiPropriServizi() throws SQLException {
+        var cena = riga(Servizio.CENA, Ruolo.CAMERIERE, LUNEDI.atTime(18, 0), 6, ANNA);
+        var cucina = riga(Servizio.CENA, Ruolo.CUOCO, LUNEDI.atTime(17, 0), 7, LUCA);
+        var pranzo = riga(Servizio.PRANZO, Ruolo.CAMERIERE, LUNEDI.atTime(11, 30), 4, SARA);
+        var piano = new PianoSettimanale(LUNEDI, List.of(cena, cucina, pranzo), List.of(
+                new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI, Servizio.CENA, ANNA),
+                new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI, Servizio.PRANZO, SARA)));
+        var service = servizioConIncarichi(piano);
+        var risultato = service.turniDi(LUCA, LUNEDI);
+        assertEquals(List.of(cucina), risultato.turni());
+        assertEquals(Duration.ofHours(7), risultato.durata());
+        assertEquals(List.of(new MieiTurniService.CaposalaServizio(LUNEDI, Servizio.CENA,
+                ANNA, "Anna Rossi", true)), risultato.caposala());
+        assertTrue(service.turniDi(99, LUNEDI).caposala().isEmpty());
+    }
+
+    @Test
+    void unCaposalaRimossoRestaIdentificabileMaNonRisultaPresente() throws SQLException {
+        var cena = riga(Servizio.CENA, Ruolo.CAMERIERE, LUNEDI.atTime(18, 0), 6, SARA);
+        var piano = new PianoSettimanale(LUNEDI, List.of(cena), List.of(
+                new it.disagili.turnogiusto.model.AssegnazioneCaposala(LUNEDI, Servizio.CENA, ANNA)));
+        var risultato = servizioConIncarichi(piano).turniDi(SARA, LUNEDI);
+        assertFalse(risultato.caposala().getFirst().presente());
+        assertEquals("Anna Rossi", risultato.caposala().getFirst().nome());
+        assertEquals(Duration.ofHours(6), risultato.durata());
+    }
+
+    // Repository finti: il service reale elabora il piano senza connessioni MySQL.
+    private static MieiTurniService servizioConIncarichi(PianoSettimanale piano) {
+        return new MieiTurniService(new PianoRepository() {
+            @Override public Optional<PianoSettimanale> trova(LocalDate lunedi) { return Optional.of(piano); }
+        }, new it.disagili.turnogiusto.repository.DipendenteRepository() {
+            @Override public List<it.disagili.turnogiusto.model.Dipendente> trovaTutti(LocalDate giorno) {
+                return List.of(new it.disagili.turnogiusto.model.Dipendente(ANNA, "Anna", "Rossi", Ruolo.CAMERIERE, null));
+            }
+        });
+    }
+
     private static Turno riga(Servizio servizio, Ruolo ruolo, LocalDateTime inizio, int ore, int... assegnati) {
         LocalDateTime fine = inizio.plusHours(ore);
         List<AssegnazioneTurno> assegnazioni = new ArrayList<>();

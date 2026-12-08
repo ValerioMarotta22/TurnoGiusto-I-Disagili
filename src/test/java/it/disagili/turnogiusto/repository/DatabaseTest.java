@@ -47,7 +47,7 @@ class DatabaseTest {
                 tabelle.add(rs.getString(1));
             }
         }
-        assertEquals(Set.of("assenza", "assegnazione_turno", "contratto", "dipendente", "disponibilita", "fabbisogno", "piano", "piano_festivo", "richiesta_assenza", "turno", "utente"), tabelle,
+        assertEquals(Set.of("richiesta_malattia", "certificato_malattia", "assegnazione_caposala", "assenza", "assegnazione_turno", "contratto", "dipendente", "disponibilita", "fabbisogno", "piano", "piano_festivo", "richiesta_assenza", "turno", "utente"), tabelle,
                 "Lo schema del database deve corrispondere agli script in db/init");
     }
 
