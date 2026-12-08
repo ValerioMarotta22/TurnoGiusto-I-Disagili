@@ -47,8 +47,22 @@ class DatabaseTest {
                 tabelle.add(rs.getString(1));
             }
         }
-        assertEquals(Set.of("richiesta_malattia", "certificato_malattia", "assegnazione_caposala", "assenza", "assegnazione_turno", "contratto", "dipendente", "disponibilita", "fabbisogno", "piano", "piano_festivo", "richiesta_assenza", "turno", "utente"), tabelle,
-                "Lo schema del database deve corrispondere agli script in db/init");
+        Set<String> mancanti = new TreeSet<>(Set.of("richiesta_malattia", "certificato_malattia", "assegnazione_caposala", "assenza", "assegnazione_turno", "contratto", "dipendente", "disponibilita", "fabbisogno", "piano", "piano_festivo", "richiesta_assenza", "turno", "utente"));
+        mancanti.removeAll(tabelle);
+        // Le tabelle aggiunte da una US successiva non rendono errate quelle gia' presenti.
+        assertTrue(mancanti.isEmpty(), "Tabelle mancanti: " + mancanti
+                + ". Eseguire db/aggiorna-schema.ps1 senza eliminare il volume Docker.");
+    }
+
+    @Test
+    void certificatiConStatiENoteCompatibiliConAntonio() throws SQLException {
+        Set<String> attesi = new TreeSet<>();
+        for (var stato : it.disagili.turnogiusto.model.StatoCertificato.values()) attesi.add(stato.name());
+        assertEquals(attesi, valoriEnum("certificato_malattia", "stato"));
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT nota_caposala, contenuto_pdf FROM certificato_malattia LIMIT 0")) {
+            assertEquals(2, rs.getMetaData().getColumnCount());
+        }
     }
 
     /** Le colonne ENUM del database devono avere gli stessi valori dell'enum Java Ruolo. */
@@ -59,9 +73,9 @@ class DatabaseTest {
             attesi.add(r.name());
         }
         assertEquals(attesi, valoriEnum("dipendente", "ruolo"),
-                "dipendente.ruolo non coincide con l'enum Ruolo: ricrea il database");
+                "dipendente.ruolo non coincide con l'enum Ruolo: verificare le migrazioni senza cancellare dati");
         assertEquals(attesi, valoriEnum("fabbisogno", "ruolo"),
-                "fabbisogno.ruolo non coincide con l'enum Ruolo: ricrea il database");
+                "fabbisogno.ruolo non coincide con l'enum Ruolo: verificare le migrazioni senza cancellare dati");
     }
 
     private static Set<String> valoriEnum(String tabella, String colonna) throws SQLException {

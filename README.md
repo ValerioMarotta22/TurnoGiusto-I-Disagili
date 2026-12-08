@@ -147,14 +147,21 @@ docker compose exec db mysql -uturnogiusto -pturnogiusto turnogiusto
 
 ### Aggiornare un database già esistente (migrazioni)
 Chi ha creato il database prima di un aggiornamento di `db/init` non riceve le modifiche, perché gli script partono solo alla prima creazione. Due strade:
-- **Ricrearlo da zero** (si perdono i dati inseriti a mano): `docker compose down -v` e poi `docker compose up -d --wait`.
-- **Aggiornarlo senza perdere i dati**, eseguendo gli script di `db/migrations` in ordine. Da PowerShell, nella cartella del progetto e con il database acceso:
+Per allineare le tabelle di Edoardo e Antonio **senza perdere i dati**, da PowerShell nella cartella del progetto:
 
 ```powershell
-Get-ChildItem db\migrations\*.sql | Sort-Object Name | ForEach-Object { Get-Content $_.FullName -Raw | docker compose exec -T db mysql -uturnogiusto -pturnogiusto turnogiusto }
+powershell -NoProfile -File db/aggiorna-schema.ps1
 ```
 
-Gli script si possono rieseguire senza errori. Quelli dello Sprint 2: `03` (camerieri a cena nel weekend), `04` (disponibilità dei part-time e contratti di Paolo Blu e Nicolò Ferri), `05` (tabella `piano_festivo`). Una nuova modifica allo schema o ai dati di prova va scritta **sia** in `db/init` **sia** come nuovo script numerato in `db/migrations`.
+Il comando usa il servizio `db` del Compose e le sue credenziali, crea un backup in `.local-backups` (non versionato), carica solo le tabelle mancanti con gli SQL originali 05–09 e applica l'aggiornamento 10 di Antonio alle sole colonne mancanti. Può essere ripetuto e gestisce anche una 09 applicata solo in parte. Non elimina volumi, non ricrea tabelle presenti e non riscrive richieste, allegati, contratti o disponibilità. Trova anche Docker Desktop installato per il solo utente fuori dal PATH.
+
+**Non eseguire indiscriminatamente tutti gli SQL:** la 09 contiene CREATE non ripetibili; la 03 aggiorna il fabbisogno e la 04 modifica disponibilità/contratti dei dati dimostrativi. Questi ultimi due script vanno valutati separatamente su installazioni molto vecchie. Le nuove modifiche vanno aggiunte in `db/init` e come nuova migrazione numerata, senza riscrivere gli script già condivisi.
+
+Per provare l'aggiornamento in cinque schemi temporanei isolati (Edoardo, Antonio, parziale, vecchio e nuovo), senza intervenire sui dati dell'applicazione:
+
+```powershell
+powershell -NoProfile -File db/aggiorna-schema.ps1 -VerificaScenari
+```
 
 ### Accesso e permessi
 All'avvio si fa l'accesso. Ci sono due tipi di utente (`TipoUtente`, da non confondere con il ruolo di lavoro `Ruolo`):
@@ -225,17 +232,13 @@ riscritte. Prima verificare che esista `certificato_malattia`.
 Le migrazioni di Edoardo `06_assenze.sql` e `07_richieste_assenza.sql` sono incluse:
 su un database esistente applicarle se mancanti, nell'ordine 06 e 07.
 
-Esempio PowerShell per aggiornare un database US17 gia esistente:
+Comando consigliato, uguale per il database di Edoardo e quello di Antonio:
 
 ```powershell
-docker compose up -d --wait db
-docker compose cp ./db/migrations/10_stato_certificato.sql db:/tmp/10_stato_certificato.sql
-docker compose exec -T db sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER $MYSQL_DATABASE < /tmp/10_stato_certificato.sql'
-'DESCRIBE certificato_malattia;' | docker compose exec -T db sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER $MYSQL_DATABASE'
+powershell -NoProfile -File db/aggiorna-schema.ps1
 ```
 
-Per le migrazioni 08/09 usare lo stesso procedimento di copia ed esecuzione,
-sostituendo il nome del file, solo se le relative tabelle non esistono.
+Lo script controlla l'esistenza di ogni tabella prima di eseguire la sua CREATE originale.
 Non usare `docker compose down -v` per aggiornare dati da conservare.
 
 ### Contratto di integrazione
