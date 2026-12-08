@@ -47,7 +47,7 @@ class DatabaseTest {
                 tabelle.add(rs.getString(1));
             }
         }
-        assertEquals(Set.of("assegnazione_caposala", "assegnazione_turno", "contratto", "dipendente", "disponibilita", "fabbisogno", "piano", "piano_festivo", "turno", "utente"), tabelle,
+        assertEquals(Set.of("richiesta_malattia", "certificato_malattia", "assegnazione_caposala", "assegnazione_turno", "contratto", "dipendente", "disponibilita", "fabbisogno", "piano", "piano_festivo", "turno", "utente"), tabelle,
                 "Lo schema del database deve corrispondere a db/init/01_schema.sql");
     }
 
