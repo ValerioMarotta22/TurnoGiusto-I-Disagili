@@ -9,7 +9,11 @@
     <Label text="Valutazione ferie e permessi" styleClass="titolo"/>
     <Label text="Le richieste in attesa sono mostrate per prime. L'approvazione registra l'assenza per il generatore; i piani già salvati restano da verificare." wrapText="true"/>
     <Button fx:id="aggiorna" text="Aggiorna richieste" onAction="#onAggiorna"/>
-    <TableView fx:id="tabella" minHeight="180" VBox.vgrow="ALWAYS"/>
+    <TableView fx:id="tabella" minHeight="120" VBox.vgrow="ALWAYS"/>
+    <Button fx:id="verificaCopertura" text="Verifica copertura" onAction="#onVerificaCopertura"/>
+    <ScrollPane fitToWidth="true" prefHeight="150" minHeight="80" maxHeight="180">
+        <content><Label fx:id="copertura" wrapText="true" maxWidth="Infinity"/></content>
+    </ScrollPane>
     <TextArea fx:id="nota" promptText="Nota per il dipendente (facoltativa, massimo 1000 caratteri)" prefRowCount="2" wrapText="true" accessibleText="Nota di valutazione"/>
     <HBox spacing="10">
         <Button fx:id="approva" text="Approva" onAction="#onApprova" styleClass="principale"/>

@@ -17,6 +17,12 @@ Le richieste già approvate sono bloccate. Non è possibile inviare o modificare
 
 Il titolare consulta le richieste in attesa e può **approvarle o rifiutarle**, aggiungendo una nota facoltativa. Il dipendente vede l'esito aggiornando la propria schermata.
 
+Selezionando una richiesta, vede anche **se il fabbisogno minimo resta copribile**: la simulazione esclude il dipendente nelle date richieste e cerca sostituzioni rispettando assenze, disponibilità e vincoli. Il riquadro è verde se la copertura è possibile, rosso se manca personale e giallo se servono verifiche. Mostra anche quali turni del piano salvato vanno riassegnati. Il titolare mantiene la decisione finale.
+
+Il controllo usa orari e fabbisogni del piano salvato, compresi quelli dei festivi. Senza piano propone una simulazione provvisoria sul calendario ordinario; per richieste su più settimane mostra il risultato di ciascuna e richiede di verificare anche la pianificazione complessiva. **Verifica copertura** ripete il controllo con i dati aggiornati. Il calcolo e le letture della schermata avvengono in background: la finestra resta reattiva e le operazioni duplicate sono disabilitate durante l'attesa.
+
+L'anteprima non salva assenze né modifica piani. Se il dipendente cambia la richiesta mentre il titolare la valuta, occorre aggiornare l'elenco prima di approvarla.
+
 Solo l'approvazione registra l'assenza e la rende disponibile alla pianificazione. Se una richiesta rifiutata viene modificata e reinviata, l'approvazione riguarda il **nuovo periodo**.
 
 ## Aggiornamenti alle US precedenti
