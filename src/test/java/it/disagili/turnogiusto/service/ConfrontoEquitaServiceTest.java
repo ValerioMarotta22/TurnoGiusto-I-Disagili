@@ -1,15 +1,18 @@
 package it.disagili.turnogiusto.service;
 
 import it.disagili.turnogiusto.model.AssegnazioneTurno;
+import it.disagili.turnogiusto.model.Assenza;
 import it.disagili.turnogiusto.model.Contratto;
 import it.disagili.turnogiusto.model.Dipendente;
 import it.disagili.turnogiusto.model.PianoSettimanale;
 import it.disagili.turnogiusto.model.Ruolo;
 import it.disagili.turnogiusto.model.Servizio;
+import it.disagili.turnogiusto.model.TipoAssenza;
 import it.disagili.turnogiusto.model.TipoContratto;
 import it.disagili.turnogiusto.model.Turno;
 import it.disagili.turnogiusto.repository.DipendenteRepository;
 import it.disagili.turnogiusto.repository.PianoRepository;
+import it.disagili.turnogiusto.support.AssenzeInMemoria;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -34,6 +37,7 @@ class ConfrontoEquitaServiceTest {
     private static final int LUN = 0, MAR = 1, MER = 2, GIO = 3, VEN = 4, SAB = 5, DOM = 6;
 
     private final Map<LocalDate, List<Turno>> salvati = new HashMap<>();
+    private final List<Assenza> assenze = new ArrayList<>();
     private final List<Dipendente> anagrafica = new ArrayList<>(List.of(
             dipendente(ANNA, "Anna", Ruolo.CAMERIERE),
             dipendente(SARA, "Sara", Ruolo.CAMERIERE),
@@ -69,7 +73,13 @@ class ConfrontoEquitaServiceTest {
             public List<Dipendente> trovaTutti(LocalDate data) {
                 return anagrafica;
             }
-        });
+        }, AssenzeInMemoria.service(assenze.toArray(Assenza[]::new)));
+    }
+
+    // Ferie a giornate intere nella settimana ULTIMO, dal giorno al giorno compresi.
+    private void ferie(int dipendenteId, int dal, int al) {
+        assenze.add(new Assenza(dipendenteId, ULTIMO.plusDays(dal).atStartOfDay(),
+                ULTIMO.plusDays(al + 1).atStartOfDay(), TipoAssenza.FERIE, assenze.size() + 1));
     }
 
     private static ConfrontoEquitaService.Riga riga(ConfrontoEquitaService.Confronto confronto, int dipendenteId) {
@@ -231,6 +241,62 @@ class ConfrontoEquitaServiceTest {
         assertEquals(1, riga(confronto, 9).totale());
         assertEquals(0.0, riga(confronto, 9).serali().mediaRuolo()); // in elenco ma fuori dal confronto
         assertTrue(confronto.righe().stream().noneMatch(r -> r.dipendenteId() == 10));
+    }
+
+    // Criterio 5: le assenze non influiscono sul confronto.
+    @Test
+    void leFerieDiUnCollegaNonFannoSegnalareChiHaLavorato() throws SQLException {
+        for (int giorno : new int[]{LUN, MAR, MER, GIO}) turno(ULTIMO, giorno, Servizio.CENA, ANNA);
+        for (int giorno : new int[]{VEN, SAB}) turno(ULTIMO, giorno, Servizio.CENA, MARCO);
+        ferie(SARA, LUN, DOM);
+
+        ConfrontoEquitaService.Confronto confronto = service().confronta(ULTIMO, 1);
+
+        // media tra i due presenti: 3. Contando anche Sara sarebbe 2, e Anna risulterebbe in squilibrio
+        ConfrontoEquitaService.Riga anna = riga(confronto, ANNA);
+        assertEquals(3.0, anna.serali().mediaRuolo(), 0.001);
+        assertFalse(anna.serali().squilibrio());
+        assertTrue(riga(confronto, SARA).conAssenze());
+        assertFalse(riga(confronto, SARA).haSquilibri());
+        assertFalse(anna.conAssenze());
+    }
+
+    @Test
+    void chiEStatoAssenteInParteHaUnaMediaProporzionataAllaPresenza() throws SQLException {
+        for (int giorno : new int[]{LUN, MAR, MER}) turno(ULTIMO, giorno, Servizio.CENA, ANNA);
+        for (int giorno : new int[]{GIO, VEN, SAB}) turno(ULTIMO, giorno, Servizio.CENA, MARCO);
+        ferie(SARA, LUN, GIO); // presente a 2 cene su 6
+
+        ConfrontoEquitaService.Confronto confronto = service().confronta(ULTIMO, 1);
+
+        // 6 turni fatti su 14 presenze (6 + 6 + 2)
+        assertEquals(6.0 * 6 / 14, riga(confronto, ANNA).serali().mediaRuolo(), 0.001);
+        assertEquals(6.0 * 2 / 14, riga(confronto, SARA).serali().mediaRuolo(), 0.001);
+    }
+
+    @Test
+    void unTurnoAssegnatoDuranteUnAssenzaNonSiConta() throws SQLException {
+        // ferie approvate dopo il salvataggio del piano: Anna e' ancora scritta nel turno di martedi'
+        turno(ULTIMO, LUN, Servizio.CENA, ANNA);
+        turno(ULTIMO, MAR, Servizio.CENA, ANNA);
+        ferie(ANNA, MAR, MAR);
+
+        ConfrontoEquitaService.Riga anna = riga(service().confronta(ULTIMO, 1), ANNA);
+
+        assertEquals(1, anna.serali().turni());
+        assertEquals(1, anna.totale());
+    }
+
+    @Test
+    void unPermessoAPranzoNonToglieLaCena() throws SQLException {
+        turno(ULTIMO, LUN, Servizio.PRANZO, MARCO);
+        turno(ULTIMO, LUN, Servizio.CENA, ANNA);
+        assenze.add(new Assenza(ANNA, ULTIMO.atTime(11, 0), ULTIMO.atTime(13, 0), TipoAssenza.PERMESSO, 1));
+
+        ConfrontoEquitaService.Riga anna = riga(service().confronta(ULTIMO, 1), ANNA);
+
+        assertEquals(1, anna.serali().turni());
+        assertTrue(anna.conAssenze());
     }
 
     @Test

@@ -7,6 +7,7 @@ import it.disagili.turnogiusto.service.ConfrontoEquitaService;
 import it.disagili.turnogiusto.service.ConfrontoEquitaService.Confronto;
 import it.disagili.turnogiusto.service.ConfrontoEquitaService.Conteggio;
 import it.disagili.turnogiusto.service.ConfrontoEquitaService.Riga;
+import it.disagili.turnogiusto.support.AssenzeInMemoria;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -38,7 +39,7 @@ class ConfrontoEquitaControllerTest {
         int ultimeSettimane;
 
         ServiceFinto() {
-            super(new PianoRepository(), new DipendenteRepository());
+            super(new PianoRepository(), new DipendenteRepository(), AssenzeInMemoria.service());
         }
 
         @Override
@@ -51,12 +52,12 @@ class ConfrontoEquitaControllerTest {
     }
 
     private static Riga anna() {
-        return new Riga(1, "Anna Rossi", Ruolo.CAMERIERE, false,
+        return new Riga(1, "Anna Rossi", Ruolo.CAMERIERE, false, false,
                 new Conteggio(6, 8.0 / 3, true), new Conteggio(1, 0.5, false), 7);
     }
 
     private static Riga sara() {
-        return new Riga(2, "Sara Neri", Ruolo.CAMERIERE, true,
+        return new Riga(2, "Sara Neri", Ruolo.CAMERIERE, true, false,
                 new Conteggio(1, 8.0 / 3, false), new Conteggio(0, 0.5, false), 1);
     }
 
@@ -108,6 +109,17 @@ class ConfrontoEquitaControllerTest {
         assertEquals(List.of("Troppi serali", "6 turni. Media del ruolo: 3 turni"), celle(radice, true));
         assertTrue(celle(radice, false).contains("Cameriere (part-time)"));
         assertTrue(testo(radice, "messaggio").contains("1 dipendente in squilibrio."));
+    }
+
+    @Test
+    void indicaChiHaAvutoAssenze() throws Exception {
+        ServiceFinto service = new ServiceFinto();
+        service.righe = List.of(new Riga(3, "Marco Blu", Ruolo.CAMERIERE, false, true,
+                new Conteggio(1, 1.0, false), new Conteggio(0, 0.5, false), 1));
+
+        Parent radice = apri(service);
+
+        assertTrue(celle(radice, false).contains("Cameriere (con assenze)"));
     }
 
     @Test

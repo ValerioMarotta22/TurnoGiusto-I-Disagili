@@ -62,8 +62,7 @@ public class ConfrontoEquitaController {
         settimane.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(
                 1, ConfrontoEquitaService.SETTIMANE_MASSIME, ConfrontoEquitaService.SETTIMANE_PREDEFINITE));
         nomeColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().nome()));
-        ruoloColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(
-                c.getValue().ruolo() + (c.getValue().partTime() ? " (part-time)" : "")));
+        ruoloColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(ruolo(c.getValue())));
         motivoColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(motivo(c.getValue())));
         motivoColonna.setCellFactory(c -> new TableCell<>() {
             @Override
@@ -82,7 +81,8 @@ public class ConfrontoEquitaController {
         regola.setText("Si confrontano i dipendenti a tempo pieno dello stesso ruolo; i part-time non entrano "
                 + "nella media. Evidenziato chi la supera di oltre il " + ConfrontoEquitaService.SOGLIA_PERCENTUALE
                 + "% e di almeno " + ConfrontoEquitaService.SCARTO_MINIMO + " turni. "
-                + "Serale = cena; weekend = sabato e domenica. Le medie sono arrotondate.");
+                + "Serale = cena; weekend = sabato e domenica. Ferie, permessi e malattia non pesano: chi è stato "
+                + "assente è confrontato in proporzione alla sua presenza. Le medie sono arrotondate.");
         onConfronta(); // all'apertura si vedono subito le ultime settimane
     }
 
@@ -106,6 +106,12 @@ public class ConfrontoEquitaController {
                 }
             }
         });
+    }
+
+    // Il part-time e' gia' fuori dal confronto: l'avviso sulle assenze serve a spiegare la media degli altri.
+    private static String ruolo(Riga riga) {
+        if (riga.partTime()) return riga.ruolo() + " (part-time)";
+        return riga.ruolo() + (riga.conAssenze() ? " (con assenze)" : "");
     }
 
     /** Il perche' della segnalazione, in parole; vuoto se non c'e' niente da segnalare. */
