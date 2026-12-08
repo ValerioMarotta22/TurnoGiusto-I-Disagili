@@ -32,6 +32,18 @@ public class ValutazioneRichiesteService {
     }
 
     public void valuta(Utente utente, int richiestaId, StatoRichiestaAssenza esito, String nota) throws SQLException {
+        valuta(utente, richiestaId, esito, nota, null);
+    }
+
+    /** Evita di approvare date diverse da quelle appena mostrate e simulate. */
+    public void valuta(Utente utente, RichiestaAssenza visualizzata, StatoRichiestaAssenza esito, String nota)
+            throws SQLException {
+        Objects.requireNonNull(visualizzata);
+        valuta(utente, visualizzata.id(), esito, nota, visualizzata);
+    }
+
+    private void valuta(Utente utente, int richiestaId, StatoRichiestaAssenza esito, String nota,
+                        RichiestaAssenza visualizzata) throws SQLException {
         richiediTitolare(utente);
         if (richiestaId <= 0) throw new IllegalArgumentException("Seleziona una richiesta.");
         if (esito != StatoRichiestaAssenza.APPROVATA && esito != StatoRichiestaAssenza.RIFIUTATA) {
@@ -47,6 +59,12 @@ public class ValutazioneRichiesteService {
                         .orElseThrow(() -> new IllegalArgumentException("Richiesta non trovata."));
                 if (richiesta.stato() != StatoRichiestaAssenza.IN_ATTESA) {
                     throw new IllegalStateException("La richiesta è già stata valutata. Aggiorna l'elenco.");
+                }
+                if (visualizzata != null && (!richiesta.inizio().equals(visualizzata.inizio())
+                        || !richiesta.fine().equals(visualizzata.fine()) || richiesta.tipo() != visualizzata.tipo()
+                        || richiesta.dipendenteId() != visualizzata.dipendenteId()
+                        || !richiesta.motivo().equals(visualizzata.motivo()))) {
+                    throw new IllegalStateException("La richiesta è stata modificata. Aggiorna l'elenco e verifica le nuove date.");
                 }
                 richieste.aggiornaEsito(c, richiestaId, esito, motivazione, utente.id());
                 if (esito == StatoRichiestaAssenza.APPROVATA) {

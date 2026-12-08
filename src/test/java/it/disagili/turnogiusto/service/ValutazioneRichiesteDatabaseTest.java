@@ -78,6 +78,18 @@ class ValutazioneRichiesteDatabaseTest extends DatabaseDisponibilitaSupport {
         assertTrue(new AssenzaService().disponibile(mario, inizio, inizio.plusDays(1)));
     }
 
+    @Test void nonApprovaDateModificateDopoLAperturaDellAnteprima() throws Exception {
+        int id = invia(TipoAssenza.FERIE);
+        var visualizzata = rileggi(id);
+        invio.modifica(dipendente(), id, inizio.plusDays(2), inizio.plusDays(3), "Nuove date");
+        assertThrows(IllegalStateException.class,
+                () -> valutazione.valuta(titolare, visualizzata, StatoRichiestaAssenza.APPROVATA, "OK"));
+        assertEquals(StatoRichiestaAssenza.IN_ATTESA, rileggi(id).stato());
+        assertTrue(new AssenzaService().disponibile(mario, inizio, inizio.plusDays(4)));
+        valutazione.valuta(titolare, rileggi(id), StatoRichiestaAssenza.APPROVATA, "OK");
+        assertFalse(new AssenzaService().disponibile(mario, inizio.plusDays(2), inizio.plusDays(3)));
+    }
+
     @Test void annullaAncheLEsitoSeFallisceLaRegistrazioneDellAssenza() throws Exception {
         int id = invia(TipoAssenza.FERIE);
         var guasto = new ValutazioneRichiesteService(Database::getConnection,

@@ -138,10 +138,32 @@ public class GenerazioneTurniService {
         }
 
         List<Turno> richiesti = creaTurniRichiesti(lunedi, orari, giorniFestivi, fabbisogni.trovaTutti());
+        return generaDaTurni(lunedi, richiesti, storico, List.of());
+    }
+
+    /** US11: prova l'assenza soltanto in memoria, riusando tutte le regole di US06A. */
+    public Esito simulaAssenza(LocalDate lunedi, PianoSettimanale salvato,
+                              List<AssegnazioneTurno> confinanti, Assenza ipotetica) throws SQLException {
+        PianoSettimanale.verificaInizioSettimana(lunedi);
+        if (salvato != null && !salvato.inizioSettimana().equals(lunedi)) {
+            throw new IllegalArgumentException("Il piano appartiene a un'altra settimana.");
+        }
+        // Il piano conserva gia' fabbisogni e orari dei festivi scelti dal titolare.
+        // Senza piano si usa il calendario ordinario: US11 lo segnala come provvisorio.
+        List<Turno> richiesti = salvato == null
+                ? creaTurniRichiesti(lunedi, f -> OrariTurni.per(f.getRuolo(), f.getServizio()),
+                        Set.of(), fabbisogni.trovaTutti())
+                : salvato.turni();
+        return generaDaTurni(lunedi, richiesti, copiaConfinanti(lunedi, confinanti), List.of(ipotetica));
+    }
+
+    private Esito generaDaTurni(LocalDate lunedi, List<Turno> richiesti,
+                                List<AssegnazioneTurno> storico, List<Assenza> ipotetiche) throws SQLException {
         // Il turno di domenica puo terminare lunedi: leggiamo fino alla fine reale dell'ultimo turno.
         LocalDateTime finePeriodo = richiesti.stream().map(Turno::fine).max(Comparator.naturalOrder())
                 .orElse(lunedi.plusWeeks(1).atStartOfDay());
-        List<Assenza> indisponibilita = assenze.trovaNelPeriodo(lunedi.atStartOfDay(), finePeriodo);
+        List<Assenza> indisponibilita = new ArrayList<>(assenze.trovaNelPeriodo(lunedi.atStartOfDay(), finePeriodo));
+        indisponibilita.addAll(ipotetiche);
         DatiDipendenti dati = caricaDipendenti(lunedi, richiesti, storico);
         Map<Integer, List<Disponibilita>> finestrePerDipendente = new HashMap<>();
         List<Turno> turni = new ArrayList<>();
