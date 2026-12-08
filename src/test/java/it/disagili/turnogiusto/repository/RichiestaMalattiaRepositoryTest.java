@@ -53,7 +53,11 @@ class RichiestaMalattiaRepositoryTest {
                                     int[] riga = {0};
                                     return JdbcSimulato.proxy(ResultSet.class, (r, metodoRiga, colonne) -> switch (metodoRiga.getName()) {
                                         case "next" -> riga[0]++ == 0 && !(richiesta && caso.equals("altrui"));
-                                        case "getString" -> richiesta ? "Malattia" : "vecchio.pdf";
+                                        case "getString" -> richiesta ? "Malattia" : switch ((String) colonne[0]) {
+                                            case "stato" -> "DA_CORREGGERE";
+                                            case "nota_caposala" -> "Documento illeggibile";
+                                            default -> "vecchio.pdf";
+                                        };
                                         case "getObject" -> INVIO.toLocalDate();
                                         case "getBytes" -> new byte[]{1, 2, 3};
                                         case "close" -> null;
@@ -70,6 +74,9 @@ class RichiestaMalattiaRepositoryTest {
                     42, 5, richiesta().certificati().getFirst(), INVIO, corrente -> {
                         eventi.add("verifica");
                         assertEquals("vecchio.pdf", corrente.certificati().getFirst().nomeFile());
+                        assertEquals(it.disagili.turnogiusto.model.StatoCertificato.DA_CORREGGERE,
+                                corrente.certificati().getFirst().stato());
+                        assertEquals("Documento illeggibile", corrente.certificati().getFirst().notaCaposala());
                         if (caso.equals("nonValida")) throw new IllegalArgumentException("termine scaduto");
                     });
             if (caso.equals("ok")) {
@@ -141,6 +148,8 @@ class RichiestaMalattiaRepositoryTest {
         assertEquals(documento.nomeFile(), db.parametriDocumento.get(4));
         assertArrayEquals(documento.contenutoPdf(), (byte[]) db.parametriDocumento.get(5));
         assertEquals(INVIO, db.parametriDocumento.get(6));
+        assertEquals("INVIATO", db.parametriDocumento.get(7));
+        assertNull(db.parametriDocumento.get(8));
         assertEquals(2, db.statementChiusi);
         assertTrue(db.risultatiChiusi);
     }

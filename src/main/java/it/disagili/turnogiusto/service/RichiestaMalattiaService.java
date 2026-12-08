@@ -197,6 +197,12 @@ public class RichiestaMalattiaService {
      * siano leggibili: non si tratta di una validazione completa del PDF.
      */
     private void verificaAllegato(CertificatoMalattia certificato) {
+        // Il dipendente invia documenti nuovi; non puo attribuirsi una validazione
+        // o una nota del caposala passando valori costruiti dal chiamante.
+        if (certificato.stato() != it.disagili.turnogiusto.model.StatoCertificato.INVIATO
+                || certificato.notaCaposala() != null) {
+            throw new IllegalArgumentException("Un nuovo certificato deve essere INVIATO e senza nota del caposala.");
+        }
         if (!certificato.nomeFile().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
             throw new IllegalArgumentException(
                     "Seleziona un documento con estensione .pdf."

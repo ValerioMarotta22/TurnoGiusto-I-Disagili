@@ -173,7 +173,7 @@ CREATE TABLE utente (
 -- US17: una richiesta raggruppa il certificato iniziale
 -- e gli eventuali certificati di proroga.
 -- Gli stati di controllo saranno integrati successivamente.
--- Schema iniziale: per database gia esistenti usare la migrazione 07.
+-- Schema iniziale: per database gia esistenti usare la migrazione 09.
 
 CREATE TABLE richiesta_malattia (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -202,6 +202,8 @@ CREATE TABLE certificato_malattia (
     data_fine DATE NOT NULL,
     nome_file VARCHAR(255) NOT NULL,
     contenuto_pdf MEDIUMBLOB NOT NULL,
+    stato ENUM('INVIATO', 'DA_CORREGGERE', 'DA_VALIDARE', 'VALIDATO', 'RIFIUTATO') NOT NULL DEFAULT 'INVIATO',
+    nota_caposala VARCHAR(2000) NULL,
     data_invio DATETIME(6) NOT NULL,
 
     -- La richiesta non puo essere eliminata lasciando documenti scollegati.

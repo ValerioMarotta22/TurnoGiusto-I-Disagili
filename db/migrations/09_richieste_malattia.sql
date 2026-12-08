@@ -30,6 +30,8 @@ CREATE TABLE certificato_malattia (
     data_fine DATE NOT NULL,
     nome_file VARCHAR(255) NOT NULL,
     contenuto_pdf MEDIUMBLOB NOT NULL,
+    stato ENUM('INVIATO', 'DA_CORREGGERE', 'DA_VALIDARE', 'VALIDATO', 'RIFIUTATO') NOT NULL DEFAULT 'INVIATO',
+    nota_caposala VARCHAR(2000) NULL,
     data_invio DATETIME(6) NOT NULL,
 
     -- La richiesta non puo essere eliminata lasciando documenti scollegati.

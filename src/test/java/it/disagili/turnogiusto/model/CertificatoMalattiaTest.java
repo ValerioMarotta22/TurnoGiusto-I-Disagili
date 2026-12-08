@@ -13,6 +13,26 @@ class CertificatoMalattiaTest {
     private static final LocalDate INIZIO = LocalDate.of(2026, 12, 6);
 
     @Test
+    void nuoviDocumentiPartonoInviatiSenzaNota() {
+        var documento = certificato(INIZIO, INIZIO);
+        assertEquals(StatoCertificato.INVIATO, documento.stato());
+        assertNull(documento.notaCaposala());
+    }
+
+    @Test
+    void conservaTuttiGliStatiConNotaERifiutaStatoMancante() {
+        for (var stato : StatoCertificato.values()) {
+            var documento = new CertificatoMalattia(INIZIO, INIZIO, "a.pdf", new byte[]{1}, stato, " Nota ");
+            assertEquals(stato, documento.stato());
+            assertEquals("Nota", documento.notaCaposala());
+        }
+        assertThrows(NullPointerException.class,
+                () -> new CertificatoMalattia(INIZIO, INIZIO, "a.pdf", new byte[]{1}, null, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CertificatoMalattia(INIZIO, INIZIO, "a.pdf", new byte[]{1}, StatoCertificato.INVIATO, "a".repeat(2001)));
+    }
+
+    @Test
     void nomeAccettaDuecentocinquantacinqueCaratteriDopoLaPulizia() {
         String limite = "a".repeat(251) + ".pdf";
         var documento = new CertificatoMalattia(INIZIO, INIZIO, " " + limite + " ", new byte[]{1});

@@ -47,7 +47,7 @@ class GenerazioneTurniServiceTest {
         var senzaCandidato = service(richieste, List.of(), Map.of(), null)
                 .generaPerRuolo(LUNEDI, Set.of(LUNEDI), List.of());
         assertEquals(List.of("US22 - " + LUNEDI + " - Pranzo: Caposala da assegnare."),
-                senzaCandidato.violazioni());
+                senzaCandidato.avvisiCaposala());
     }
 
     @Test
@@ -57,7 +57,8 @@ class GenerazioneTurniServiceTest {
         var esito = service(List.of(cuochi, fabbisogno(TipoGiorno.FESTIVO, Servizio.PRANZO, 1)),
                 List.of(), Map.of(), null).generaPerRuolo(LUNEDI, Set.of(LUNEDI), List.of());
         assertEquals(2, esito.piano().turni().size());
-        assertEquals(1, esito.violazioni().size());
+        assertEquals(1, esito.avvisiCaposala().size());
+        assertTrue(esito.violazioni().isEmpty());
     }
 
     @Test
@@ -202,8 +203,7 @@ class GenerazioneTurniServiceTest {
         assertTrue(esito.controlloEseguito());
         assertEquals(List.of(2, 4), esito.piano().assegnazioni().stream().map(AssegnazioneTurno::dipendenteId).toList());
         assertEquals(0, esito.piano().postiScoperti());
-        assertTrue(esito.violazioni().stream().allMatch(v -> v.startsWith("US22 - ")),
-                "Non devono esserci violazioni US07; i promemoria US22 sono ammessi");
+        assertTrue(esito.violazioni().isEmpty());
     }
 
     @Test
@@ -247,8 +247,7 @@ class GenerazioneTurniServiceTest {
         assertEquals(0, esito.piano().postiScoperti());
         assertEquals(2, esito.piano().turni().getFirst().assegnazioni().getFirst().dipendenteId());
         assertEquals(1, esito.piano().turni().getLast().assegnazioni().getFirst().dipendenteId());
-        assertTrue(esito.violazioni().stream().allMatch(v -> v.startsWith("US22 - ")),
-                "Non devono esserci violazioni US07; i promemoria US22 sono ammessi");
+        assertTrue(esito.violazioni().isEmpty());
     }
 
     @Test
@@ -269,8 +268,7 @@ class GenerazioneTurniServiceTest {
                     .mapToLong(a -> java.time.Duration.between(a.inizio(), a.fine()).toMinutes()).sum();
             assertEquals(persona.getContratto().getOreSettimanali() * 60L, minuti);
         }
-        assertTrue(esito.violazioni().stream().allMatch(v -> v.startsWith("US22 - ")),
-                "Non devono esserci violazioni US07; i promemoria US22 sono ammessi");
+        assertTrue(esito.violazioni().isEmpty());
     }
 
     @Test
@@ -283,8 +281,7 @@ class GenerazioneTurniServiceTest {
         assertEquals(1, esito.piano().postiScoperti());
         assertEquals(Servizio.CENA, esito.piano().turni().stream()
                 .filter(t -> !t.assegnazioni().isEmpty()).findFirst().orElseThrow().servizio());
-        assertTrue(esito.violazioni().stream().allMatch(v -> v.startsWith("US22 - ")),
-                "Non devono esserci violazioni US07; i promemoria US22 sono ammessi");
+        assertTrue(esito.violazioni().isEmpty());
     }
 
     @Test
@@ -315,8 +312,7 @@ class GenerazioneTurniServiceTest {
                 var esito = generatore.generaPerRuolo(LUNEDI, festivi, List.of());
                 // 41 posti; 5 full-time x 6 giorni + Sara sabato + Beatrice ven/sab/dom = 34.
                 assertEquals(7, esito.piano().postiScoperti(), "Festivi " + festivi);
-                assertTrue(esito.violazioni().stream().allMatch(v -> v.startsWith("US22 - ")),
-                "Non devono esserci violazioni US07; i promemoria US22 sono ammessi");
+                assertTrue(esito.violazioni().isEmpty());
                 for (Dipendente persona : persone) {
                     long minuti = esito.piano().assegnazioni().stream().filter(a -> a.dipendenteId() == persona.getId())
                             .mapToLong(a -> java.time.Duration.between(a.inizio(), a.fine()).toMinutes()).sum();

@@ -387,9 +387,9 @@ public class GenerazioneTurniController {
         } else if (!esito.violazioni().isEmpty()) {
             // I dettagli US22 sono nella finestra dedicata, qui resta un solo riepilogo.
             testo += " " + String.join(". ", esito.violazioni().stream()
-                    .filter(v -> !v.startsWith("US22 - ")).map(this::conNome).toList());
+                    .map(this::conNome).toList());
         }
-        mostraMessaggio(testo, esito.violazioni().stream().anyMatch(v -> !v.startsWith("US22 - ")));
+        mostraMessaggio(testo, !esito.violazioni().isEmpty());
     }
 
     /** I controlli scrivono "Dipendente 12: motivo": qui l'id diventa il nome, come nella modifica del piano. */

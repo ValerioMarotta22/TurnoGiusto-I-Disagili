@@ -39,7 +39,7 @@ public class RichiestaMalattiaRepository {
         }
         var certificati = new java.util.ArrayList<CertificatoMalattia>();
         try (var statement = connessione.prepareStatement("""
-                SELECT data_inizio, data_fine, nome_file, contenuto_pdf
+                SELECT data_inizio, data_fine, nome_file, contenuto_pdf, stato, nota_caposala
                 FROM certificato_malattia WHERE richiesta_id = ? ORDER BY data_invio, id
                 """)) {
             statement.setInt(1, id);
@@ -47,7 +47,9 @@ public class RichiestaMalattiaRepository {
                 while (righe.next()) certificati.add(new CertificatoMalattia(
                         righe.getObject("data_inizio", java.time.LocalDate.class),
                         righe.getObject("data_fine", java.time.LocalDate.class),
-                        righe.getString("nome_file"), righe.getBytes("contenuto_pdf")));
+                        righe.getString("nome_file"), righe.getBytes("contenuto_pdf"),
+                        it.disagili.turnogiusto.model.StatoCertificato.valueOf(righe.getString("stato")),
+                        righe.getString("nota_caposala")));
             }
         }
         if (certificati.isEmpty()) throw new SQLException("Richiesta senza certificati.");
@@ -261,8 +263,8 @@ public class RichiestaMalattiaRepository {
         String sql = """
             INSERT INTO certificato_malattia
                 (richiesta_id, data_inizio, data_fine,
-                 nome_file, contenuto_pdf, data_invio)
-            VALUES (?, ?, ?, ?, ?, ?)
+                 nome_file, contenuto_pdf, data_invio, stato, nota_caposala)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
         try (var statement = connessione.prepareStatement(sql)) {
@@ -277,6 +279,8 @@ public class RichiestaMalattiaRepository {
             statement.setBytes(5, certificato.contenutoPdf());
 
             statement.setObject(6, dataInvio);
+            statement.setString(7, certificato.stato().name());
+            statement.setString(8, certificato.notaCaposala());
 
             if (statement.executeUpdate() != 1) {
                 throw new SQLException(

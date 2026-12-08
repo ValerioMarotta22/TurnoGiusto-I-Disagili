@@ -13,10 +13,24 @@ public record CertificatoMalattia(
         LocalDate dataInizio,
         LocalDate dataFine,
         String nomeFile,
-        byte[] contenutoPdf
+        byte[] contenutoPdf,
+        StatoCertificato stato,
+        String notaCaposala
 ) {
 
+    /** Nuovo documento personale: non eredita la validazione dei certificati precedenti. */
+    public CertificatoMalattia(LocalDate dataInizio, LocalDate dataFine, String nomeFile, byte[] contenutoPdf) {
+        this(dataInizio, dataFine, nomeFile, contenutoPdf, StatoCertificato.INVIATO, null);
+    }
+
     public CertificatoMalattia {
+        Objects.requireNonNull(stato, "Lo stato del certificato è obbligatorio.");
+        if (notaCaposala != null) {
+            notaCaposala = notaCaposala.strip();
+            if (notaCaposala.isEmpty()) notaCaposala = null;
+            else if (notaCaposala.codePointCount(0, notaCaposala.length()) > 2000)
+                throw new IllegalArgumentException("La nota del caposala non può superare 2000 caratteri.");
+        }
         Objects.requireNonNull(
                 dataInizio, "La data di inizio è obbligatoria."
         );

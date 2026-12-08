@@ -67,10 +67,16 @@ public class GenerazioneTurniService {
 
     /** Restituisce il piano e i dati necessari per mostrarlo, compreso lo stato della verifica. */
     public record Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
-                        boolean controlloEseguito, List<String> violazioni) {
+                        boolean controlloEseguito, List<String> violazioni, List<String> avvisiCaposala) {
+        /** Compatibilita con i chiamanti che producono soltanto violazioni dei turni. */
+        public Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
+                     boolean controlloEseguito, List<String> violazioni) {
+            this(piano, nomiDipendenti, controlloEseguito, violazioni, List.of());
+        }
         public Esito {
             nomiDipendenti = Map.copyOf(nomiDipendenti);
             violazioni = List.copyOf(violazioni);
+            avvisiCaposala = List.copyOf(avvisiCaposala);
         }
     }
 
@@ -177,7 +183,9 @@ public class GenerazioneTurniService {
                 return verificatore == null || verifica(tentativo, storico, dati.contratti()).isEmpty();
             }).ottimizza(piano);
         }
-        // US22: proponiamo i caposala dopo l'ottimizzazione,
+        // US22: proponiamo i caposala dopo l'ottimizzazione.
+        // Nel merge con US06A questo blocco va DOPO l'analisi di copertura:
+        // l'analisi puo ricostruire il piano e perdere incarichi applicati prima.
         // quando sappiamo chi è effettivamente assegnato a ciascun servizio.
         // Riutilizziamo i contratti già caricati per ogni giorno.
         // Le proposte non aggiungono persone, posti o ore al piano.
@@ -194,16 +202,17 @@ public class GenerazioneTurniService {
         // la conferma mancante non deve essere trattata come un turno vietato da US07.
         // Le righe di ruoli diversi condividono un unico avviso per giorno e servizio.
         var serviziControllati = new java.util.HashSet<String>();
+        List<String> avvisiCaposala = new ArrayList<>();
         var controlloCaposala = new CaposalaService();
         for (Turno turno : piano.turni()) {
             LocalDate giorno = turno.inizio().toLocalDate();
             String chiave = giorno + "/" + turno.servizio().name();
             if (!serviziControllati.add(chiave)) continue;
             controlloCaposala.avviso(piano, giorno, turno.servizio(), dati.perGiorno().get(giorno))
-                    .ifPresent(avviso -> violazioni.add("US22 - " + giorno + " - "
+                    .ifPresent(avviso -> avvisiCaposala.add("US22 - " + giorno + " - "
                             + turno.servizio() + ": " + avviso));
         }
-        return new Esito(piano, dati.nomi(), verificatore != null, violazioni);
+        return new Esito(piano, dati.nomi(), verificatore != null, violazioni, avvisiCaposala);
     }
 
     /** Verifica il piano completo risultante da una modifica, con i contratti riletti dal database. */

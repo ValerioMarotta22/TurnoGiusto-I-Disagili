@@ -33,6 +33,18 @@ class RichiestaMalattiaServiceTest {
     }
 
     @Test
+    void ilDipendenteNonPuoInviareDocumentiGiaValidatiONoteDelCaposala() {
+        var validato = new CertificatoMalattia(OGGI, OGGI, "a.pdf", intestazionePdf(),
+                it.disagili.turnogiusto.model.StatoCertificato.VALIDATO, null);
+        var conNota = new CertificatoMalattia(OGGI, OGGI, "a.pdf", intestazionePdf(),
+                it.disagili.turnogiusto.model.StatoCertificato.INVIATO, "nota non autorizzata");
+        for (var documento : List.of(validato, conNota)) {
+            assertThrows(IllegalArgumentException.class, () -> service.preparaRichiesta(anna(), "Malattia", documento));
+            assertThrows(IllegalArgumentException.class, () -> service.verificaProroga(richiestaFinoA(OGGI.minusDays(1)), documento));
+        }
+    }
+
+    @Test
     void invioProrogaControllaLoStoricoRilettoPrimaDellInserimento() throws SQLException {
         int[] inserimenti = {0};
         var repository = new RichiestaMalattiaRepository() {
