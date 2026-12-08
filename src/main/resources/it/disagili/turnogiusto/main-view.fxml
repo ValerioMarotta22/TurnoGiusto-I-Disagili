@@ -66,6 +66,9 @@
             <Menu fx:id="menuValutazioneRichieste" text="Richieste ferie e permessi">
                 <MenuItem text="Valuta richieste" onAction="#apriValutazioneRichieste"/>
             </Menu>
+            <Menu fx:id="menuCertificati" text="Certificati medici">
+                <MenuItem text="Valida certificati" onAction="#apriValidazioneCertificati"/>
+            </Menu>
             <Menu fx:id="menuAccount" text="Account">
                 <MenuItem fx:id="voceUtente" text="Nessun utente collegato" disable="true"/>
                 <SeparatorMenuItem/>

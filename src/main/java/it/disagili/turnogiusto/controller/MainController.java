@@ -56,6 +56,7 @@ public class MainController {
     @FXML private Menu menuLeMieDisponibilita;
     @FXML private Menu menuLeMieRichieste;
     @FXML private Menu menuValutazioneRichieste;
+    @FXML private Menu menuCertificati;
     @FXML private Menu menuAccount;
     @FXML private MenuItem voceGenera;
     @FXML private MenuItem voceModifica;
@@ -80,6 +81,7 @@ public class MainController {
         togliSeVietato(menuLeMieDisponibilita, Funzione.LE_MIE_DISPONIBILITA);
         togliSeVietato(menuLeMieRichieste, Funzione.LE_MIE_RICHIESTE);
         togliSeVietato(menuValutazioneRichieste, Funzione.VALUTA_RICHIESTE);
+        togliSeVietato(menuCertificati, Funzione.VALIDA_CERTIFICATI);
         // Il menu Turni ha due voci con permessi propri: si tolgono singolarmente, e il menu se resta vuoto.
         if (!consentita(Funzione.GENERA_PIANO)) {
             menuTurni.getItems().remove(voceGenera);
@@ -187,6 +189,14 @@ public class MainController {
     private void apriValutazioneRichieste() {
         if (richiedi(Funzione.VALUTA_RICHIESTE)) {
             caricaSchermata("ui/valutazione-richieste-view.fxml");
+        }
+    }
+
+    /** US15: il titolare valida o rifiuta i certificati medici. */
+    @FXML
+    private void apriValidazioneCertificati() {
+        if (richiedi(Funzione.VALIDA_CERTIFICATI)) {
+            caricaSchermata("ui/validazione-certificati-view.fxml");
         }
     }
 

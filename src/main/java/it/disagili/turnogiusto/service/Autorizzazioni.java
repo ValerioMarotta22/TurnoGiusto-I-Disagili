@@ -25,10 +25,12 @@ public final class Autorizzazioni {
             case TITOLARE -> switch (funzione) {
                 case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO, VALUTA_RICHIESTE -> true;
                 case LE_MIE_DISPONIBILITA, I_MIEI_TURNI, LE_MIE_RICHIESTE_MALATTIA, LE_MIE_RICHIESTE -> false;
+                case VALIDA_CERTIFICATI -> true;
             };
             case DIPENDENTE -> switch (funzione) {
                 case I_MIEI_TURNI, LE_MIE_RICHIESTE_MALATTIA, LE_MIE_RICHIESTE -> true;
                 case LE_MIE_DISPONIBILITA -> utente.partTime();
+                case VALIDA_CERTIFICATI -> false; // nemmeno al caposala (US15)
                 case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO, VALUTA_RICHIESTE -> false;
             };
         };

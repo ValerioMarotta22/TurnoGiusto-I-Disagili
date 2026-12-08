@@ -15,12 +15,19 @@ public record CertificatoMalattia(
         String nomeFile,
         byte[] contenutoPdf,
         StatoCertificato stato,
-        String notaCaposala
+        String notaCaposala,
+        String motivoRifiuto
 ) {
 
     /** Nuovo documento personale: non eredita la validazione dei certificati precedenti. */
     public CertificatoMalattia(LocalDate dataInizio, LocalDate dataFine, String nomeFile, byte[] contenutoPdf) {
         this(dataInizio, dataFine, nomeFile, contenutoPdf, StatoCertificato.INVIATO, null);
+    }
+
+    /** Documento non rifiutato dal titolare: non ha un motivo di rifiuto. */
+    public CertificatoMalattia(LocalDate dataInizio, LocalDate dataFine, String nomeFile, byte[] contenutoPdf,
+                               StatoCertificato stato, String notaCaposala) {
+        this(dataInizio, dataFine, nomeFile, contenutoPdf, stato, notaCaposala, null);
     }
 
     public CertificatoMalattia {

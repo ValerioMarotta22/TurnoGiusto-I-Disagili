@@ -53,5 +53,7 @@ crea_se_manca certificato_malattia migrations/09_richieste_malattia.sql
 # Aggiornamento gia previsto da Antonio per le installazioni US17 precedenti.
 # Lo script 10 aggiunge solo stato/nota mancanti, conservando quelli esistenti.
 sql < migrations/10_stato_certificato.sql
+# US15: chi ha controllato ed esito del titolare. Si puo rieseguire.
+sql < migrations/11_valutazione_certificato.sql
 echo 'Schema aggiornato. Nessun seed o aggiornamento dei dati eseguito.'
 sql -e 'SHOW TABLES'

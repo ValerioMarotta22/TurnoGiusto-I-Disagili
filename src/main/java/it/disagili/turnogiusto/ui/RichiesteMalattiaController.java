@@ -45,8 +45,8 @@ public class RichiesteMalattiaController {
         titoloColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().titolo()));
         var formato = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm");
         invioColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().dataInvio().format(formato)));
-        // Nessuno stato fittizio: il collegamento con US23/US15 e rimandato.
-        statoColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper("—"));
+        // Lo stato e quello dell ultimo documento inviato: il dettaglio li mostra tutti.
+        statoColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(StatoCertificatoTesto.di(c.getValue().stato())));
         tabella.setPlaceholder(new Label("Nessuna richiesta da mostrare."));
         onAggiorna();
     }

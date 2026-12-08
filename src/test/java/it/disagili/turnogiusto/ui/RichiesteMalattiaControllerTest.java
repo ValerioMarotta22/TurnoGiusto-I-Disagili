@@ -41,16 +41,17 @@ class RichiesteMalattiaControllerTest {
     }
 
     @Test
-    void mostraLoStoricoConStatoNonAncoraCollegato() throws Exception {
+    void mostraLoStoricoConLoStato() throws Exception {
         var service = new ServiceFinto();
-        service.dati = List.of(new Riepilogo(42, "Malattia", LocalDateTime.of(2026, 12, 7, 10, 0)));
+        service.dati = List.of(new Riepilogo(42, "Malattia", LocalDateTime.of(2026, 12, 7, 10, 0),
+                it.disagili.turnogiusto.model.StatoCertificato.INVIATO));
         var pronto = new CountDownLatch(1);
         var loader = apri(service, ANNA, pronto);
         assertTrue(pronto.await(10, TimeUnit.SECONDS));
         suJavaFx(() -> {
             var tabella = (TableView<?>) loader.getNamespace().get("tabella");
             assertEquals(service.dati, tabella.getItems());
-            assertEquals("—", ((TableColumn<?, ?>) loader.getNamespace().get("statoColonna")).getCellData(0));
+            assertEquals("Inviato", ((TableColumn<?, ?>) loader.getNamespace().get("statoColonna")).getCellData(0));
             assertFalse(((Button) loader.getNamespace().get("nuova")).isDisabled());
             return null;
         });

@@ -206,6 +206,18 @@ CREATE TABLE certificato_malattia (
     nota_caposala VARCHAR(2000) NULL,
     data_invio DATETIME(6) NOT NULL,
 
+    -- US23: caposala che ha controllato; NULL = arrivato al titolare senza controllo.
+    controllato_da INT UNSIGNED NULL,
+    -- US15: esito del titolare.
+    motivo_rifiuto VARCHAR(2000) NULL,
+    valutato_il DATETIME(6) NULL,
+    valutato_da INT UNSIGNED NULL,
+
+    CONSTRAINT fk_certificato_malattia_controllore
+        FOREIGN KEY (controllato_da) REFERENCES dipendente(id),
+    CONSTRAINT fk_certificato_malattia_valutatore
+        FOREIGN KEY (valutato_da) REFERENCES utente(id),
+
     -- La richiesta non puo essere eliminata lasciando documenti scollegati.
     CONSTRAINT fk_certificato_malattia_richiesta
         FOREIGN KEY (richiesta_id)

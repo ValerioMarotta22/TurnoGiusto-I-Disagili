@@ -256,3 +256,13 @@ Non usare `docker compose down -v` per aggiornare dati da conservare.
 - Questa modifica prepara dati e persistenza. Le transizioni US23/US15,
   l'inoltro diretto `DA_VALIDARE` in assenza di caposala, autore/data del controllo
   e la visualizzazione degli stati nella lista restano da integrare.
+
+## US15: validazione dei certificati medici
+
+Menu **Certificati medici** (solo titolare). La migrazione `11_valutazione_certificato.sql` aggiunge
+`controllato_da`, `motivo_rifiuto`, `valutato_il` e `valutato_da`: la applica `db/aggiorna-schema.ps1`.
+
+- Al titolare arrivano i certificati `DA_VALIDARE`. US23 li porta in quello stato e scrive in
+  `controllato_da` l'ID del caposala (NULL se non c'e' un caposala).
+- Validando, il certificato diventa `VALIDATO` e i suoi giorni entrano nella tabella `assenza` (`MALATTIA`).
+- Rifiutando serve un motivo, che il dipendente legge nelle sue richieste.

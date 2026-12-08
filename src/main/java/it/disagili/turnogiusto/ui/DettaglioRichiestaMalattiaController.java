@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 public class DettaglioRichiestaMalattiaController {
     @FXML private Label titolo, messaggio;
     @FXML private TableView<CertificatoMalattia> documenti;
-    @FXML private TableColumn<CertificatoMalattia, String> inizio, fine, nome;
+    @FXML private TableColumn<CertificatoMalattia, String> inizio, fine, nome, stato, nota;
     @FXML private Button prolunga, scarica;
     private final RichiestaMalattiaService service;
     private final Supplier<Utente> sessione;
@@ -36,6 +36,13 @@ public class DettaglioRichiestaMalattiaController {
         inizio.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().dataInizio().format(formato)));
         fine.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().dataFine().format(formato)));
         nome.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().nomeFile()));
+        stato.setCellValueFactory(c -> new ReadOnlyStringWrapper(StatoCertificatoTesto.di(c.getValue().stato())));
+        // US15: se il titolare ha rifiutato si legge il suo motivo, altrimenti l eventuale nota del caposala.
+        nota.setCellValueFactory(c -> {
+            var documento = c.getValue();
+            String testo = documento.motivoRifiuto() != null ? documento.motivoRifiuto() : documento.notaCaposala();
+            return new ReadOnlyStringWrapper(testo == null ? "" : testo);
+        });
         documenti.setEditable(false);
         scarica.disableProperty().bind(documenti.getSelectionModel().selectedItemProperty().isNull());
         carica();

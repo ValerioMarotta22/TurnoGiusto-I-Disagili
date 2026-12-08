@@ -200,7 +200,7 @@ public class RichiestaMalattiaService {
         // Il dipendente invia documenti nuovi; non puo attribuirsi una validazione
         // o una nota del caposala passando valori costruiti dal chiamante.
         if (certificato.stato() != it.disagili.turnogiusto.model.StatoCertificato.INVIATO
-                || certificato.notaCaposala() != null) {
+                || certificato.notaCaposala() != null || certificato.motivoRifiuto() != null) {
             throw new IllegalArgumentException("Un nuovo certificato deve essere INVIATO e senza nota del caposala.");
         }
         if (!certificato.nomeFile().toLowerCase(Locale.ROOT).endsWith(".pdf")) {

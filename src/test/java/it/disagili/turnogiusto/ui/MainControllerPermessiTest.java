@@ -73,7 +73,7 @@ class MainControllerPermessiTest {
     void ilTitolareVedeLeSezioniDiGestione() throws Exception {
         apriComplessivamente(TITOLARE);
 
-        assertEquals(List.of("Dipendenti", "Disponibilità", "Fabbisogno", "Turni", "Richieste ferie e permessi", "Account"), menu());
+        assertEquals(List.of("Dipendenti", "Disponibilità", "Fabbisogno", "Turni", "Richieste ferie e permessi", "Certificati medici", "Account"), menu());
         // nel menu Turni ci sono sia la generazione sia la modifica
         int voci = suJavaFx(() -> ((MenuBar) radice.getTop()).getMenus().stream()
                 .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow().getItems().size());
@@ -113,7 +113,7 @@ class MainControllerPermessiTest {
             apriComplessivamente(dipendente);
 
             for (String gestore : List.of("apriGenerazioneTurni", "apriModificaPiano", "apriDipendenti",
-                    "apriFabbisogno", "apriDisponibilita", "apriValutazioneRichieste")) {
+                    "apriFabbisogno", "apriDisponibilita", "apriValutazioneRichieste", "apriValidazioneCertificati")) {
                 assertEquals("Non hai i permessi per aprire questa sezione.", provaAdAprire(gestore), gestore);
             }
         }

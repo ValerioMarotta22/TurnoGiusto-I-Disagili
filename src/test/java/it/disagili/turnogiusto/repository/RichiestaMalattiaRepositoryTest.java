@@ -56,6 +56,7 @@ class RichiestaMalattiaRepositoryTest {
                                         case "getString" -> richiesta ? "Malattia" : switch ((String) colonne[0]) {
                                             case "stato" -> "DA_CORREGGERE";
                                             case "nota_caposala" -> "Documento illeggibile";
+                                            case "motivo_rifiuto" -> null;
                                             default -> "vecchio.pdf";
                                         };
                                         case "getObject" -> INVIO.toLocalDate();
@@ -100,7 +101,7 @@ class RichiestaMalattiaRepositoryTest {
         var risultati = JdbcSimulato.proxy(ResultSet.class, (o, m, a) -> switch (m.getName()) {
             case "next" -> ++posizione[0] < 2;
             case "getInt" -> 42 - posizione[0];
-            case "getString" -> "Richiesta " + posizione[0];
+            case "getString" -> "stato".equals(a[0]) ? "INVIATO" : "Richiesta " + posizione[0];
             case "getObject" -> INVIO.minusDays(posizione[0]);
             case "close" -> { chiusure.add("risultati"); yield null; }
             default -> throw new AssertionError(m.getName());
@@ -124,8 +125,9 @@ class RichiestaMalattiaRepositoryTest {
         });
         var elenco = new RichiestaMalattiaRepository(() -> connessione).trovaPerDipendente(5);
         assertEquals(Map.of(1, 5), parametri);
-        assertEquals(List.of(new RichiestaMalattiaRepository.Riepilogo(42, "Richiesta 0", INVIO),
-                new RichiestaMalattiaRepository.Riepilogo(41, "Richiesta 1", INVIO.minusDays(1))), elenco);
+        var inviato = it.disagili.turnogiusto.model.StatoCertificato.INVIATO;
+        assertEquals(List.of(new RichiestaMalattiaRepository.Riepilogo(42, "Richiesta 0", INVIO, inviato),
+                new RichiestaMalattiaRepository.Riepilogo(41, "Richiesta 1", INVIO.minusDays(1), inviato)), elenco);
         assertEquals(List.of("risultati", "statement", "connessione"), chiusure);
     }
 

@@ -21,5 +21,7 @@ public enum Funzione {
     /** Invio e consultazione delle proprie richieste ferie/permessi (US10). */
     LE_MIE_RICHIESTE,
     /** Approvazione o rifiuto delle richieste da parte del titolare (US11). */
-    VALUTA_RICHIESTE
+    VALUTA_RICHIESTE,
+    /** Validazione o rifiuto dei certificati medici da parte del titolare (US15). */
+    VALIDA_CERTIFICATI
 }
