@@ -49,6 +49,7 @@ class ModificaPianoControllerTest {
 
     private ServiceFinto service;
     private Parent radice;
+    private Map<String, Object> controlli;
 
     @Test
     void salvaERiapreIlPianoConLIncaricoConfermato() throws Exception {
@@ -76,6 +77,17 @@ class ModificaPianoControllerTest {
         List<String> violazioni = new ArrayList<>();
         ModificaPianoException erroreSostituzione;
         boolean databaseSpento;
+        List<it.disagili.turnogiusto.model.Assenza> assenze = new ArrayList<>();
+        boolean erroreAssenze;
+        boolean bloccaSalvataggioPerAssenza;
+
+        @Override
+        public List<it.disagili.turnogiusto.model.Assenza> assenzeSettimana(LocalDate lunedi, PianoSettimanale piano)
+                throws SQLException {
+            if (erroreAssenze) throw new SQLException("Assenze non leggibili");
+            return assenze.stream().filter(a -> a.siSovrappone(lunedi.atStartOfDay(),
+                    lunedi.plusWeeks(1).atStartOfDay())).toList();
+        }
 
         @Override
         public Optional<PianoSettimanale> carica(LocalDate lunedi) throws SQLException {
@@ -122,6 +134,7 @@ class ModificaPianoControllerTest {
 
         @Override
         public void salva(PianoSettimanale piano, java.util.Set<LocalDate> festivi) {
+            if (bloccaSalvataggioPerAssenza) throw new IllegalStateException("Piano non salvato: dipendente assente.");
             salvato = piano;
             archivio = piano; // dopo il salvataggio il "database" contiene questo piano
             festiviArchivio = festivi;
@@ -189,14 +202,16 @@ class ModificaPianoControllerTest {
             FXMLLoader caricatore = new FXMLLoader(getClass().getResource(
                     "/it/disagili/turnogiusto/ui/modifica-piano-view.fxml"));
             caricatore.setControllerFactory(tipo -> controller);
-            return caricatore.load();
+            Parent vista = caricatore.load();
+            controlli = caricatore.getNamespace();
+            return vista;
         });
     }
 
     // piccoli aiuti per leggere i controlli della schermata
     @SuppressWarnings("unchecked")
     private <T> T nodo(String id) {
-        return (T) radice.lookup("#" + id);
+        return (T) controlli.get(id);
     }
 
     private void premi(String idPulsante) throws Exception {
@@ -229,6 +244,107 @@ class ModificaPianoControllerTest {
             tabella.getSelectionModel().select(0);
             return null;
         });
+    }
+
+    @Test
+    void sportelloSiApreConIPeriodiEIlSalvataggioRestaVisibileNellaFinestraStandard() throws Exception {
+        service.assenze.add(new it.disagili.turnogiusto.model.Assenza(ANNA, LUNEDI.atStartOfDay(),
+                LUNEDI.plusDays(2).atStartOfDay(), it.disagili.turnogiusto.model.TipoAssenza.FERIE, 1));
+        suJavaFx(() -> {
+            ((DatePicker) nodo("settimana")).setValue(LUNEDI);
+            ((Button) nodo("carica")).fire();
+            // 700 pixel dell'app meno la barra dei menu.
+            var scena = new javafx.scene.Scene(radice, 1000, 674);
+            radice.applyCss();
+            radice.layout();
+            salvaImmagine(radice, "target/modifica-piano-assenze.png");
+            var posizione = ((Button) nodo("salva")).localToScene(((Button) nodo("salva")).getBoundsInLocal());
+            assertTrue(posizione.getMaxY() <= scena.getHeight(), "Salva deve restare dentro la finestra");
+            javafx.scene.control.Dialog<?> sportello = nodo("sportelloAssenze");
+            try {
+                ((Button) nodo("mostraAssenze")).fire();
+                assertTrue(sportello.isShowing());
+                assertEquals(1, ((ListView<?>) nodo("elencoAssenze")).getItems().size());
+                sportello.getDialogPane().applyCss();
+                sportello.getDialogPane().layout();
+                salvaImmagine(sportello.getDialogPane(), "target/sportello-assenze.png");
+            } finally {
+                sportello.close();
+            }
+            return null;
+        });
+    }
+
+    private static void salvaImmagine(javafx.scene.Node nodo, String file) throws java.io.IOException {
+        var immagine = nodo.snapshot(null, null);
+        var copia = new java.awt.image.BufferedImage((int) immagine.getWidth(), (int) immagine.getHeight(),
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < copia.getHeight(); y++) {
+            for (int x = 0; x < copia.getWidth(); x++) copia.setRGB(x, y, immagine.getPixelReader().getArgb(x, y));
+        }
+        javax.imageio.ImageIO.write(copia, "png", new java.io.File(file));
+    }
+
+    @Test
+    void riepilogoMostraNomiFerieEOrariDeiPermessiESiPulisceCambiandoSettimana() throws Exception {
+        service.assenze.add(new it.disagili.turnogiusto.model.Assenza(ANNA, LUNEDI.atStartOfDay(),
+                LUNEDI.plusDays(2).atStartOfDay(), it.disagili.turnogiusto.model.TipoAssenza.FERIE, 1));
+        service.assenze.add(new it.disagili.turnogiusto.model.Assenza(SARA, LUNEDI.plusDays(3).atTime(12, 0),
+                LUNEDI.plusDays(3).atTime(13, 30), it.disagili.turnogiusto.model.TipoAssenza.PERMESSO, 2));
+        suJavaFx(() -> { ((DatePicker) nodo("settimana")).setValue(LUNEDI); return null; });
+        premi("carica");
+        suJavaFx(() -> {
+            Label stato = nodo("statoAssenze");
+            ListView<?> lista = nodo("elencoAssenze");
+            assertTrue(stato.getText().contains("2 periodi"));
+            assertTrue(lista.getItems().get(0).toString().contains("Anna Rossi — Ferie"));
+            assertTrue(lista.getItems().get(0).toString().contains("01/12/2026"));
+            assertTrue(lista.getItems().get(1).toString().contains("Sara Neri — Permesso"));
+            assertTrue(lista.getItems().get(1).toString().contains("13:30"));
+            ((DatePicker) nodo("settimana")).setValue(LUNEDI.plusWeeks(1));
+            return null;
+        });
+        service.archivio = null;
+        premi("carica");
+        suJavaFx(() -> {
+            Label stato = nodo("statoAssenze");
+            assertTrue(stato.getText().contains("nessuna"));
+            assertTrue(((ListView<?>) nodo("elencoAssenze")).getItems().isEmpty());
+            return null;
+        });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aggiornareAssenzeConservaLeModificheEUnConflittoAlSalvataggioSiMostra() throws Exception {
+        premi("carica");
+        selezionaPrimaRiga();
+        suJavaFx(() -> {
+            ComboBox<ModificaPianoController.Persona> esce = nodo("daSostituire");
+            ComboBox<ModificaPianoController.Persona> entra = nodo("nuovaPersona");
+            esce.getSelectionModel().selectFirst();
+            entra.getSelectionModel().selectFirst();
+            return null;
+        });
+        premi("sostituisci");
+        premi("aggiornaAssenze");
+        assertEquals("Luca Verdi, Sara Neri", cella("assegnatiColonna", 0));
+        assertFalse(suJavaFx(() -> ((Button) nodo("salva")).isDisabled()));
+        service.bloccaSalvataggioPerAssenza = true;
+        premi("salva");
+        assertNull(service.salvato);
+        assertTrue(testo("messaggio").contains("Piano non salvato"));
+        assertEquals("Luca Verdi, Sara Neri", cella("assegnatiColonna", 0));
+    }
+
+    @Test
+    void erroreNellaLetturaDelleAssenzeNonMostraUnFalsoNessunaAssenza() throws Exception {
+        premi("carica");
+        service.erroreAssenze = true;
+        premi("aggiornaAssenze");
+        assertTrue(testo("messaggio").contains("database"));
+        assertTrue(suJavaFx(() -> ((Label) nodo("statoAssenze"))
+                .getText().contains("non disponibili")));
     }
 
     // ================================================================ CARICARE

@@ -21,6 +21,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.DateCell;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
@@ -68,6 +69,8 @@ public class GenerazioneTurniController {
     @FXML private TreeTableColumn<RigaPiano, Integer> richiestiColonna;
     @FXML private TreeTableColumn<RigaPiano, Integer> scopertiColonna;
     @FXML private Label messaggio;
+    @FXML private ScrollPane avvisoCopertura;
+    @FXML private Label dettagliCopertura;
     @FXML private Button salvaBozza;
     @FXML private Button visualizzaCaposala;
     @FXML private Label riepilogoCaposala;
@@ -275,6 +278,8 @@ public class GenerazioneTurniController {
         // La bozza mostrata era di un'altra settimana: non si puo' piu' salvare.
         bozza = null;
         aggiornaRiepilogoCaposala();
+        avvisoCopertura.setVisible(false);
+        avvisoCopertura.setManaged(false);
         if (salvaBozza != null) salvaBozza.setDisable(true);
         if (lunedi == null || lunedi.getDayOfWeek() != DayOfWeek.MONDAY) {
             return;
@@ -305,8 +310,8 @@ public class GenerazioneTurniController {
         Task<GenerazioneTurniService.Esito> lavoro = new Task<>() {
             @Override
             protected GenerazioneTurniService.Esito call() throws SQLException {
-                // La persistenza della US06B fornirà i turni delle settimane confinanti.
-                return servizio.generaPerRuolo(lunedi, giorniFestivi, List.of());
+                // Anche i riposi ai confini della settimana contano per copertura e assunzioni.
+                return servizio.generaPerRuolo(lunedi, giorniFestivi, piani.trovaConfinanti(lunedi));
             }
         };
         lavoro.setOnSucceeded(evento -> {
@@ -378,6 +383,7 @@ public class GenerazioneTurniController {
         nomiDipendenti = esito.nomiDipendenti();
         PianoSettimanale piano = esito.piano();
         mostraGiorni(piano);
+        mostraCopertura(esito);
         int assegnati = piano.turni().stream().mapToInt(turno -> turno.assegnazioni().size()).sum();
         String testo = "Bozza dal " + piano.inizioSettimana().format(DATA)
                 + " al " + piano.inizioSettimana().plusDays(6).format(DATA)
@@ -390,6 +396,27 @@ public class GenerazioneTurniController {
                     .map(this::conNome).toList());
         }
         mostraMessaggio(testo, !esito.violazioni().isEmpty());
+    }
+
+    /** L'avviso resta separato dall'esito del salvataggio, cosi la carenza rimane visibile. */
+    private void mostraCopertura(GenerazioneTurniService.Esito esito) {
+        boolean incompleto = esito.piano().postiScoperti() > 0;
+        avvisoCopertura.setVisible(incompleto);
+        avvisoCopertura.setManaged(incompleto);
+        if (!incompleto) { dettagliCopertura.setText(""); return; }
+        String testo;
+        if (!esito.assunzioni().isEmpty()) {
+            testo = "Copertura impossibile con l'organico disponibile: nessuna combinazione copre tutti i turni rispettando i vincoli."
+                    + "\nAssunzioni minime per questa settimana:";
+            for (var assunzione : esito.assunzioni()) testo += "\n• " + assunzione.descrizione();
+            testo += "\nLa simulazione prevede nuovi assunti disponibili nei servizi necessari e una possibile redistribuzione dei turni."
+                    + " A parità di persone, è scelta la combinazione con meno ore contrattuali.";
+        } else {
+            testo = "Copertura incompleta: la bozza resta visibile con i posti scoperti."
+                    + (esito.problemiCopertura().isEmpty() ? " Analisi delle assunzioni non disponibile con questi controlli." : "");
+        }
+        for (String problema : esito.problemiCopertura()) testo += "\n" + problema;
+        dettagliCopertura.setText(testo);
     }
 
     /** I controlli scrivono "Dipendente 12: motivo": qui l'id diventa il nome, come nella modifica del piano. */

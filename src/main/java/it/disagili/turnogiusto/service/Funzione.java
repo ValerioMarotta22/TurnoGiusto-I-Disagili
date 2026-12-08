@@ -17,5 +17,9 @@ public enum Funzione {
     /** I propri turni della settimana. */
     I_MIEI_TURNI,
     /** Invio e storico personale dei certificati di malattia (US17). */
-    LE_MIE_RICHIESTE_MALATTIA
+    LE_MIE_RICHIESTE_MALATTIA,
+    /** Invio e consultazione delle proprie richieste ferie/permessi (US10). */
+    LE_MIE_RICHIESTE,
+    /** Approvazione o rifiuto delle richieste da parte del titolare (US11). */
+    VALUTA_RICHIESTE
 }

@@ -2,6 +2,8 @@ package it.disagili.turnogiusto.ui;
 
 // --- IMPORT -------------------------------------------------------------
 import it.disagili.turnogiusto.model.AssegnazioneTurno;
+import it.disagili.turnogiusto.model.Assenza;
+import it.disagili.turnogiusto.model.TipoAssenza;
 import it.disagili.turnogiusto.model.Dipendente;
 import it.disagili.turnogiusto.model.PianoSettimanale;
 import it.disagili.turnogiusto.model.Turno;
@@ -21,6 +23,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Dialog;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 import javafx.util.converter.LocalDateStringConverter;
@@ -89,6 +92,11 @@ public class ModificaPianoController {
     @FXML private Label intervallo;
     @FXML private FlowPane festivi;          // una casella per giorno: quali giorni sono festivi
     @FXML private Label notaFestivi;
+    @FXML private Dialog<Void> sportelloAssenze;
+    @FXML private Label statoAssenze;
+    @FXML private Button mostraAssenze;
+    @FXML private ListView<String> elencoAssenze;
+    @FXML private Button aggiornaAssenze;
     @FXML private TableView<Turno> tabella;
     @FXML private TableColumn<Turno, String> giornoColonna;
     @FXML private TableColumn<Turno, String> servizioColonna;
@@ -227,9 +235,13 @@ public class ModificaPianoController {
                 info(testo(prefisso, "Per questa settimana non c'è ancora un piano salvato. "
                         + "Puoi generarne uno di base e poi modificarlo."));
             }
+            aggiornaRiepilogoAssenze();
         } catch (SQLException eccezione) {
             corrente = null;
             tabella.getItems().clear();
+            elencoAssenze.getItems().clear();
+            statoAssenze.setText("Assenze non disponibili: riprova il caricamento");
+            mostraAssenze.setText("Assenze non disponibili");
             errore(ERRORE_DATABASE);
         }
         aggiornaPannello();
@@ -249,6 +261,7 @@ public class ModificaPianoController {
             modificato = true; // la bozza non e' ancora salvata
             mostra(esito.piano());
             mostraEsito(esito);
+            aggiornaRiepilogoAssenze();
             info("Piano di base generato. Controllalo, correggilo se serve e poi salvalo.");
         } catch (SQLException eccezione) {
             errore(ERRORE_DATABASE);
@@ -276,6 +289,7 @@ public class ModificaPianoController {
             ModificaPianoService.Esito esito = servizio.sostituisci(corrente, riga, esce.id(), entra.id());
             applica(esito, riga, esce.nome() + " sostituito da " + entra.nome() + ".");
         } catch (ModificaPianoException eccezione) {
+            aggiornaPannello();
             errore(eccezione.getMessage()); // messaggio gia' scritto per l'utente
         } catch (SQLException eccezione) {
             errore(ERRORE_DATABASE);
@@ -297,6 +311,7 @@ public class ModificaPianoController {
             ModificaPianoService.Esito esito = servizio.assegnaAlPostoScoperto(corrente, riga, entra.id());
             applica(esito, riga, entra.nome() + " inserito in un posto scoperto.");
         } catch (ModificaPianoException eccezione) {
+            aggiornaPannello();
             errore(eccezione.getMessage());
         } catch (SQLException eccezione) {
             errore(ERRORE_DATABASE);
@@ -326,6 +341,9 @@ public class ModificaPianoController {
             servizio.salva(corrente, festiviScelti()); // i festivi si salvano insieme al piano
             modificato = false;
             info("Piano salvato. Se chiudi e riapri la schermata lo ritrovi com'è adesso.");
+        } catch (IllegalStateException eccezione) {
+            onAggiornaAssenze();
+            errore(eccezione.getMessage());
         } catch (SQLException eccezione) {
             errore(ERRORE_DATABASE);
         }
@@ -365,6 +383,57 @@ public class ModificaPianoController {
             }
         }
         return scelti;
+    }
+
+    /** Rilegge le assenze senza ricaricare il piano e senza perdere le sostituzioni in corso. */
+    @FXML
+    private void onAggiornaAssenze() {
+        if (lunedi == null) return;
+        try {
+            nomi = servizio.nomiDipendenti(lunedi);
+            aggiornaRiepilogoAssenze();
+            if (corrente != null) mostraEsito(servizio.verifica(corrente));
+            aggiornaPannello();
+            info("Assenze e candidati aggiornati. Le modifiche al piano sono conservate.");
+        } catch (SQLException e) {
+            elencoAssenze.getItems().clear();
+            statoAssenze.setText("Assenze non disponibili: riprova l'aggiornamento");
+            mostraAssenze.setText("Assenze non disponibili");
+            nuovaPersona.getItems().clear();
+            aggiornaPulsanti();
+            errore(ERRORE_DATABASE);
+        }
+    }
+
+    private void aggiornaRiepilogoAssenze() throws SQLException {
+        List<Assenza> assenze = servizio.assenzeSettimana(lunedi, corrente);
+        elencoAssenze.getItems().setAll(assenze.stream().map(this::testoAssenza).toList());
+        statoAssenze.setText("Assenze dal " + lunedi.format(DATA) + " al " + lunedi.plusDays(6).format(DATA)
+                + ": " + (assenze.isEmpty() ? "nessuna" : assenze.size() + (assenze.size() == 1 ? " periodo" : " periodi")));
+        mostraAssenze.setText("Ferie e permessi (" + assenze.size() + ")");
+    }
+
+    @FXML
+    private void onMostraAssenze() {
+        onAggiornaAssenze();
+        if (sportelloAssenze.getOwner() == null && tabella.getScene() != null
+                && tabella.getScene().getWindow() != null) {
+            sportelloAssenze.initOwner(tabella.getScene().getWindow());
+        }
+        sportelloAssenze.show();
+    }
+
+    private String testoAssenza(Assenza assenza) {
+        String tipo = switch (assenza.tipo()) {
+            case FERIE -> "Ferie";
+            case PERMESSO -> "Permesso";
+            case MALATTIA -> "Malattia";
+        };
+        String periodo = assenza.tipo() == TipoAssenza.FERIE
+                ? assenza.inizio().format(DATA) + " - " + assenza.fine().minusDays(1).format(DATA) + " (giorni inclusi)"
+                : assenza.inizio().format(DATA) + " " + assenza.inizio().format(ORA) + " - "
+                    + assenza.fine().format(DATA) + " " + assenza.fine().format(ORA);
+        return nome(assenza.dipendenteId()) + " — " + tipo + ": " + periodo;
     }
 
     @FXML
@@ -408,8 +477,8 @@ public class ModificaPianoController {
             statoControlli.setText("Nessun avviso: il piano rispetta le regole e copre il fabbisogno.");
         } else {
             // L'elenco contiene sia le regole non rispettate sia i posti del fabbisogno rimasti scoperti.
-            statoControlli.setText(esito.violazioni().size() + " avviso/i. Puoi salvare lo stesso: "
-                    + "la decisione è del titolare.");
+            statoControlli.setText(esito.violazioni().size() + " avviso/i. Le assenze vanno risolte prima di salvare; "
+                    + "per gli altri avvisi decide il titolare.");
         }
     }
 
@@ -450,6 +519,8 @@ public class ModificaPianoController {
         copriPosto.setDisable(!haRiga || riga.postiScoperti() == 0 || nuovaPersona.getValue() == null);
         salva.setDisable(!modificato || corrente == null);
         annulla.setDisable(!modificato);
+        aggiornaAssenze.setDisable(lunedi == null);
+        mostraAssenze.setDisable(lunedi == null);
         // "Genera" compare solo se la settimana e' stata caricata e non ha un piano.
         boolean nessunPiano = lunedi != null && corrente == null;
         genera.setVisible(nessunPiano);

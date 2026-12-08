@@ -13,7 +13,7 @@
     </padding>
 
     <Label text="Genera piano settimanale" styleClass="titolo"/>
-    <VBox fx:id="impostazioni" spacing="10">
+    <VBox fx:id="impostazioni" spacing="10" minHeight="-Infinity">
         <HBox spacing="10" alignment="CENTER_LEFT">
             <Label text="Lunedì della settimana"/>
             <DatePicker fx:id="settimana" editable="false" prefWidth="145" accessibleText="Lunedì della settimana"/>
@@ -32,6 +32,13 @@
             <FlowPane fx:id="festivi" hgap="8" vgap="6" alignment="CENTER_LEFT" minWidth="0" HBox.hgrow="ALWAYS"/>
         </HBox>
     </VBox>
+
+    <!-- Il testo puo contenere piu ruoli: lo scorrimento conserva spazio per il piano. -->
+    <ScrollPane fx:id="avvisoCopertura" visible="false" managed="false" fitToWidth="true"
+                maxHeight="155" prefHeight="135" minHeight="80" hbarPolicy="NEVER"
+                styleClass="avviso-copertura" accessibleText="Problemi di copertura e assunzioni consigliate">
+        <Label fx:id="dettagliCopertura" wrapText="true" maxWidth="Infinity" styleClass="dettagli-copertura"/>
+    </ScrollPane>
 
     <TreeTableView fx:id="tabella" styleClass="piano-generato" showRoot="false" VBox.vgrow="ALWAYS">
         <columnResizePolicy>

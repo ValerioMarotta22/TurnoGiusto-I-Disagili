@@ -92,7 +92,7 @@ class ModificaPianoServiceTest {
             }
             return violazioniDelControllo;
         };
-        service = new ModificaPianoService(piani, dipendenti, controllo);
+        service = new ModificaPianoService(piani, dipendenti, controllo, null, it.disagili.turnogiusto.support.AssenzeInMemoria.service());
     }
 
     // ---------------------------------------------------------------- dati di prova

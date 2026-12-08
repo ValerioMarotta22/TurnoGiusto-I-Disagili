@@ -335,7 +335,7 @@ class GenerazioneTurniServiceTest {
             }
         }, new DisponibilitaRepository() {
             @Override public List<Disponibilita> trovaPerDipendente(int id) { return finestre.getOrDefault(id, List.of()); }
-        }, verifica);
+        }, verifica, it.disagili.turnogiusto.support.AssenzeInMemoria.service());
     }
 
     private Dipendente fullTime(int id) {

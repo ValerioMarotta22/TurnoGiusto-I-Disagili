@@ -8,7 +8,7 @@
      Dall'alto in basso: scelta della settimana, tabella dei turni, pannello per cambiare una persona,
      controlli sulle regole (US07) e pulsanti per salvare. Usa gli stessi stili delle altre schermate.
      Il testo e i nomi dei fx:id corrispondono ai campi di ModificaPianoController. -->
-<VBox spacing="12" stylesheets="@disponibilita.css" styleClass="pagina"
+<VBox spacing="10" stylesheets="@disponibilita.css" styleClass="pagina"
       xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="it.disagili.turnogiusto.ui.ModificaPianoController">
     <padding>
@@ -34,7 +34,32 @@
         <!-- prefWrapLength largo: le sette caselle stanno su una riga sola -->
         <FlowPane fx:id="festivi" hgap="10" vgap="4" prefWrapLength="900" accessibleText="Giorni festivi della settimana"/>
     </HBox>
-    <Label fx:id="notaFestivi" styleClass="nota" wrapText="true"/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label fx:id="notaFestivi" styleClass="nota" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+        <Button fx:id="mostraAssenze" text="Ferie e permessi" onAction="#onMostraAssenze" disable="true" minWidth="-Infinity"/>
+        <Button fx:id="aggiornaAssenze" text="Aggiorna assenze" onAction="#onAggiornaAssenze" disable="true" minWidth="-Infinity"/>
+    </HBox>
+
+    <!-- Sportello separato: non sottrae spazio ai turni e ai pulsanti di salvataggio. -->
+    <fx:define>
+        <Dialog fx:id="sportelloAssenze" title="Assenze della settimana" resizable="true">
+            <dialogPane>
+                <DialogPane prefWidth="720" prefHeight="330" stylesheets="@disponibilita.css" styleClass="pagina">
+                    <buttonTypes><ButtonType fx:constant="CLOSE"/></buttonTypes>
+                    <content>
+                        <VBox spacing="10">
+                            <Label fx:id="statoAssenze" text="Carica una settimana." wrapText="true" styleClass="sottotitolo"/>
+                            <Label text="Ferie e permessi approvati, ed eventuali malattie validate. Chi è assente nell'orario del turno non compare tra i sostituti. Gli assenti già assegnati restano visibili per poterli sostituire. Sono inclusi i periodi che toccano la coda notturna del piano."
+                                   wrapText="true" styleClass="nota"/>
+                            <ListView fx:id="elencoAssenze" prefHeight="180" VBox.vgrow="ALWAYS">
+                                <placeholder><Label text="Nessuna assenza da mostrare."/></placeholder>
+                            </ListView>
+                        </VBox>
+                    </content>
+                </DialogPane>
+            </dialogPane>
+        </Dialog>
+    </fx:define>
 
     <!-- TABELLA: una riga per servizio e ruolo, con i posti richiesti, quelli scoperti e chi è assegnato. -->
     <TableView fx:id="tabella" VBox.vgrow="ALWAYS" minHeight="150">
@@ -66,12 +91,12 @@
             <Button fx:id="sostituisci" text="Sostituisci" onAction="#onSostituisci" styleClass="principale" disable="true"/>
             <Button fx:id="copriPosto" text="Copri un posto scoperto" onAction="#onCopriPosto" disable="true"/>
         </HBox>
-        <Label text="Nel menu «con» compaiono solo le persone idonee: stesso ruolo, contratto valido e nessun altro turno nello stesso orario."
+        <Label text="Sostituti: stesso ruolo, contratto e disponibilità validi, nessuna assenza o sovrapposizione."
                styleClass="nota" wrapText="true"/>
     </VBox>
 
     <!-- AVVISI: regole di US07 (11 ore di riposo, monte ore, riposo settimanale) e posti del fabbisogno
-         rimasti scoperti. Non bloccano il salvataggio. -->
+         rimasti scoperti. Le assenze bloccano il salvataggio, gli altri avvisi no. -->
     <Label text="Avvisi: regole e fabbisogno" styleClass="sottotitolo"/>
     <ListView fx:id="violazioni" prefHeight="130" minHeight="90">
         <placeholder>
