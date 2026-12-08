@@ -22,6 +22,7 @@
         <Label text="Un giorno della settimana"/>
         <DatePicker fx:id="settimana" editable="false" prefWidth="145" accessibleText="Un giorno della settimana"/>
         <Button fx:id="carica" text="Carica piano" onAction="#onCarica" styleClass="principale"/>
+        <Button fx:id="visualizzaCaposala" text="Visualizza caposala" onAction="#onVisualizzaCaposala" disable="true"/>
         <!-- Compare solo se la settimana non ha ancora un piano salvato. -->
         <Button fx:id="genera" text="Genera piano di base" onAction="#onGenera" visible="false" managed="false"/>
         <Label fx:id="intervallo" styleClass="nota"/>

@@ -35,12 +35,12 @@ class AutorizzazioniTest {
 
     @Test
     void ilDipendentePartTimeVedeISuoiTurniELeSueDisponibilitaSoltanto() {
-        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_DISPONIBILITA, Funzione.LE_MIE_RICHIESTE), consentite(PART_TIME));
+        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_DISPONIBILITA, Funzione.LE_MIE_RICHIESTE, Funzione.LE_MIE_RICHIESTE_MALATTIA), consentite(PART_TIME));
     }
 
     @Test
     void ilDipendenteATempoPienoVedeSoloITuoiTurni() {
-        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_RICHIESTE), consentite(TEMPO_PIENO));
+        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_RICHIESTE, Funzione.LE_MIE_RICHIESTE_MALATTIA), consentite(TEMPO_PIENO));
     }
 
     @Test

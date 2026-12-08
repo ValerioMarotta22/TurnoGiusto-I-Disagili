@@ -50,7 +50,33 @@ import java.util.stream.Collectors;
  * modifiche non ancora salvate (modificato): solo "Salva piano" scrive sul database.
  */
 public class ModificaPianoController {
+    @FXML private Button visualizzaCaposala;
 
+    @FXML private void onVisualizzaCaposala() {
+        if (corrente == null) return;
+        try {
+            var loader = new javafx.fxml.FXMLLoader(getClass().getResource("caposala-piano-view.fxml"));
+            var controller = new CaposalaPianoController(corrente, nomi, piano -> {
+                corrente = piano;
+                modificato = true;
+                tabella.refresh();
+                aggiornaPulsanti();
+                info("Incarico aggiornato nella bozza. Premi Salva piano per conservarlo.");
+            });
+            controller.abilitaModificaSingola();
+            loader.setControllerFactory(tipo -> controller);
+            javafx.scene.Parent contenuto = loader.load();
+            var finestra = new javafx.stage.Stage();
+            finestra.setTitle("Modifica caposala del piano");
+            finestra.initOwner(tabella.getScene().getWindow());
+            finestra.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            finestra.setScene(new javafx.scene.Scene(contenuto));
+            finestra.setOnCloseRequest(e -> { if (controller.verificaInCorso()) e.consume(); });
+            finestra.showAndWait();
+        } catch (java.io.IOException e) {
+            errore("Impossibile aprire la tabella dei caposala.");
+        }
+    }
     // Formati di data e ora in italiano (lun 30/11, 18:00...).
     private static final DateTimeFormatter GIORNO = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.ITALIAN);
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ITALIAN);
@@ -310,6 +336,7 @@ public class ModificaPianoController {
         if (corrente == null) {
             return;
         }
+        // Il repository salva anche gli incarichi nella transazione del piano.
         try {
             servizio.salva(corrente, festiviScelti()); // i festivi si salvano insieme al piano
             modificato = false;
@@ -485,6 +512,7 @@ public class ModificaPianoController {
 
     // Attiva o disattiva i pulsanti in base a cosa e' stato scelto.
     private void aggiornaPulsanti() {
+        visualizzaCaposala.setDisable(corrente == null);
         Turno riga = tabella.getSelectionModel().getSelectedItem();
         boolean haRiga = riga != null && corrente != null;
         sostituisci.setDisable(!haRiga || daSostituire.getValue() == null || nuovaPersona.getValue() == null);

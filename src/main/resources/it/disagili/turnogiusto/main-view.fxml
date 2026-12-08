@@ -49,6 +49,12 @@
                 <MenuItem fx:id="voceModifica" text="Modifica piano settimanale" onAction="#apriModificaPiano"/>
                 <MenuItem fx:id="voceConfronto" text="Confronto serali e weekend" onAction="#apriConfrontoEquita"/>
             </Menu>
+            <!-- US17: visibile ai dipendenti; il controller applica i permessi. -->
+            <Menu fx:id="menuRichiesteCertificati" text="Richieste certificati">
+                <items>
+                    <MenuItem text="Le mie richieste" onAction="#apriRichiesteCertificati"/>
+                </items>
+            </Menu>
             <Menu fx:id="menuMieiTurni" text="I miei turni">
                 <MenuItem text="Il mio piano settimanale" onAction="#apriMieiTurni"/>
             </Menu>

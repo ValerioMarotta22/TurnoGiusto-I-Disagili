@@ -38,6 +38,67 @@ class GenerazioneTurniServiceTest {
             Servizio.PRANZO, orario(12, 15), Servizio.CENA, orario(18, 2));
 
     @Test
+    void avvisiCaposalaIndicanoGiornoEServizioAncheSenzaVerificatoreUs07() throws SQLException {
+        var richieste = List.of(fabbisogno(TipoGiorno.FESTIVO, Servizio.PRANZO, 1));
+        var conCandidato = service(richieste, List.of(fullTime(5)), Map.of(), null)
+                .generaPerRuolo(LUNEDI, Set.of(LUNEDI), List.of());
+        assertTrue(conCandidato.violazioni().isEmpty());
+        assertFalse(conCandidato.controlloEseguito()); // Non dichiariamo eseguito US07.
+        var senzaCandidato = service(richieste, List.of(), Map.of(), null)
+                .generaPerRuolo(LUNEDI, Set.of(LUNEDI), List.of());
+        assertEquals(List.of("US22 - " + LUNEDI + " - Pranzo: Caposala da assegnare."),
+                senzaCandidato.avvisiCaposala());
+    }
+
+    @Test
+    void piuRuoliNelloStessoServizioProduconoUnSoloAvvisoCaposala() throws SQLException {
+        var cuochi = fabbisogno(TipoGiorno.FESTIVO, Servizio.PRANZO, 1);
+        cuochi.setRuolo(Ruolo.CUOCO);
+        var esito = service(List.of(cuochi, fabbisogno(TipoGiorno.FESTIVO, Servizio.PRANZO, 1)),
+                List.of(), Map.of(), null).generaPerRuolo(LUNEDI, Set.of(LUNEDI), List.of());
+        assertEquals(2, esito.piano().turni().size());
+        assertEquals(1, esito.avvisiCaposala().size());
+        assertTrue(esito.violazioni().isEmpty());
+    }
+
+    @Test
+    void generaPerRuoloProponeIlCaposalaTraGliAssegnatiSenzaAumentareIPosti() throws SQLException {
+        var generatore = service(List.of(fabbisogno(TipoGiorno.FESTIVO, Servizio.CENA, 2)),
+                List.of(fullTime(9), fullTime(4), fullTime(2)), Map.of(), null);
+        var piano = generatore.generaPerRuolo(LUNEDI, Set.of(LUNEDI), List.of()).piano();
+        assertEquals(List.of(2, 4), piano.assegnazioni().stream().map(AssegnazioneTurno::dipendenteId).toList());
+        assertEquals(List.of(new it.disagili.turnogiusto.model.AssegnazioneCaposala(
+                LUNEDI, Servizio.CENA, 2, true)), piano.caposala());
+        assertEquals(2, piano.turni().getFirst().postiRichiesti());
+        assertEquals(0, piano.postiScoperti());
+        assertEquals(LUNEDI.plusDays(1).atTime(0, 30), piano.turni().getFirst().fine());
+    }
+
+    @Test
+    void nonProponeUnCandidatoRifiutatoDalVerificatoreDeiTurni() throws SQLException {
+        var generatore = service(List.of(fabbisogno(TipoGiorno.FESTIVO, Servizio.PRANZO, 1)),
+                List.of(fullTime(1), fullTime(2)), Map.of(),
+                (settimana, proposta, confinanti, contratti) -> proposta.stream()
+                        .anyMatch(a -> a.dipendenteId() == 1) ? List.of("Riposo insufficiente") : List.of());
+        var piano = generatore.generaPerRuolo(LUNEDI, Set.of(LUNEDI), List.of()).piano();
+        assertEquals(2, piano.caposala().getFirst().dipendenteId());
+        assertTrue(piano.caposala().getFirst().confermato());
+        assertEquals(1, piano.assegnazioni().size());
+    }
+
+    @Test
+    void unServizioCopertoSoloDaPartTimeRestaSenzaCaposala() throws SQLException {
+        var partTime = persona(4, Ruolo.CAMERIERE, TipoContratto.PART_TIME, LUNEDI, null);
+        var generatore = service(List.of(fabbisogno(TipoGiorno.FESTIVO, Servizio.PRANZO, 1)),
+                List.of(partTime), Map.of(4, List.of(fascia(4, DayOfWeek.MONDAY, 10, 17))), null);
+        // Verificatore assente per isolare US22 dalla quota part-time di US07.
+        var piano = generatore.generaPerRuolo(LUNEDI, Set.of(LUNEDI), List.of()).piano();
+        assertEquals(1, piano.assegnazioni().size());
+        assertTrue(piano.caposala().isEmpty());
+        assertEquals(0, piano.postiScoperti());
+    }
+
+    @Test
     void copreIlFabbisognoInOrdineDiIdAncheSeLeAnagraficheArrivanoInvertite() throws SQLException {
         GenerazioneTurniService service = service(List.of(fabbisogno(TipoGiorno.FESTIVO, Servizio.CENA, 2)),
                 List.of(fullTime(9), fullTime(4), fullTime(2)), Map.of(), null);

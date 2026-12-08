@@ -39,6 +39,18 @@ public class MieiTurniController {
     @FXML private TableColumn<Turno, String> servizioColonna;
     @FXML private TableColumn<Turno, String> orarioColonna;
     @FXML private TableColumn<Turno, String> ruoloColonna;
+    @FXML private TableColumn<Turno, String> caposalaColonna;
+    private java.util.List<MieiTurniService.CaposalaServizio> caposala = java.util.List.of();
+
+    // Nome e incarico arrivano dallo stesso piano; la pagina resta di sola lettura.
+    private String testoCaposala(Turno turno) {
+        return caposala.stream().filter(c -> c.giorno().equals(turno.inizio().toLocalDate())
+                && c.servizio() == turno.servizio()).findFirst().map(c -> {
+                    if (!c.presente()) return c.nome() + " — da riassegnare";
+                    return utente != null && java.util.Objects.equals(utente.dipendenteId(), c.dipendenteId())
+                            ? "Sei il caposala" : c.nome();
+                }).orElse("Da assegnare");
+    }
     @FXML private Label totale;
     @FXML private Label messaggio;
 
@@ -60,6 +72,17 @@ public class MieiTurniController {
     private void initialize() {
         settimana.setConverter(new LocalDateStringConverter(DATA, DATA));
         settimana.setValue(LocalDate.now());
+        // Solo i propri incarichi colorano la riga; azzeriamo lo stile delle righe riciclate.
+        tabella.setRowFactory(t -> new javafx.scene.control.TableRow<>() {
+            @Override protected void updateItem(Turno turno, boolean vuota) {
+                super.updateItem(turno, vuota);
+                boolean mio = !vuota && turno != null && utente != null && caposala.stream().anyMatch(c ->
+                        c.presente() && java.util.Objects.equals(utente.dipendenteId(), c.dipendenteId())
+                        && c.giorno().equals(turno.inizio().toLocalDate()) && c.servizio() == turno.servizio());
+                setStyle(mio ? "-fx-background-color: #b3e5fc;" : "");
+            }
+        });
+        caposalaColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(testoCaposala(c.getValue())));
         giornoColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().inizio().format(GIORNO)));
         servizioColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().servizio().toString()));
         orarioColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(
@@ -85,7 +108,9 @@ public class MieiTurniController {
         intervallo.setText("Settimana dal " + lunedi.format(DATA) + " al " + lunedi.plusDays(6).format(DATA));
         try {
             MieiTurniService.Settimana risultato = servizio.turniDi(utente.dipendenteId(), lunedi);
+            caposala = risultato.caposala();
             tabella.getItems().setAll(risultato.turni());
+            tabella.refresh();
             if (!risultato.pianoPresente()) {
                 totale.setText("");
                 info("Per questa settimana il titolare non ha ancora preparato il piano.");
@@ -97,6 +122,7 @@ public class MieiTurniController {
                 info("Questi sono i tuoi turni della settimana.");
             }
         } catch (SQLException eccezione) {
+            caposala = java.util.List.of();
             tabella.getItems().clear();
             totale.setText("");
             errore("Impossibile leggere i turni. Controlla che il database sia acceso (docker compose up -d).");

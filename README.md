@@ -140,7 +140,7 @@ docker compose exec db mysql -uturnogiusto -pturnogiusto turnogiusto
 
 ### Modificare tabelle e dati di prova
 - Le **tabelle** si modificano in `db/init/01_schema.sql`, i **dati di prova** in `db/init/02_seed.sql`. Poi si committa il file, così tutti ricevono le stesse modifiche.
-- Gli script partono **solo alla prima creazione** del database: dopo aver cambiato un file bisogna ricrearlo con `docker compose down -v` e `docker compose up -d --wait` (i dati inseriti a mano vanno persi).
+- Gli script in `db/init` partono **solo alla prima creazione**. Su un database esistente applicare le migrazioni mancanti: non eliminare il volume per aggiornarlo (vedi sezione US22/US17 sotto).
 - Le modifiche fatte da un programma esterno (DBeaver, Workbench...) **non sono condivise** con gli altri e spariscono al primo reset: la struttura va sempre scritta nei file `.sql`.
 - Nel file dei dati gli ID sono scritti a mano: per aggiungere righe usare numeri nuovi e usare gli stessi numeri nelle tabelle collegate (`contratto`, `disponibilita`), altrimenti MySQL dà un errore di chiave esterna.
 - Lo schema è allineato alle classi del pacchetto `model`: i valori degli ENUM del database sono i nomi delle enum Java (il test `DatabaseTest` controlla che coincidano). Se si aggiunge un valore a un'enum, va aggiunto anche allo schema, e viceversa.
@@ -195,13 +195,61 @@ Come funziona, in breve:
 | Errore "ports are not available" sulla 3306 | Un altro MySQL usa la porta: creare `.env` con `MYSQL_PORT=3307` (vedi sezione Database). |
 | L'app scrive "Database non raggiungibile" | Il database è spento (`docker compose up -d --wait`) oppure la porta in `.env` non coincide con quella di Docker. |
 | `mvnw test` mostra `Skipped: 30` | I test del database non l'hanno trovato: controllare che sia acceso. |
-| `DatabaseTest` fallisce con "Schema vecchio" o "non coincide con l'enum Ruolo" | Il database locale è di una versione precedente: `docker compose down -v` e poi `docker compose up -d --wait`. |
+| `DatabaseTest` fallisce con "Schema vecchio" o "non coincide con l'enum Ruolo" | Confrontare lo schema locale con `db/init` e applicare le migrazioni mancanti, conservando i dati. |
 | "JavaFX runtime components are missing" | Si è avviato con il Play standard: usare `javafx:run` dal pannello Maven. |
 | `mvnw` dice che non trova `JAVA_HOME` | Impostare la variabile d'ambiente `JAVA_HOME` sulla cartella della JDK 21 e riavviare IntelliJ. |
 | Dopo un `pull` mancano classi o dipendenze | Pannello Maven, *Reload All Maven Projects*. |
-| Dopo un `git pull` mancano tabelle o dati nuovi (per esempio `Table 'turnogiusto.piano_festivo' doesn't exist`) | Il database è di una versione precedente: eseguire le migrazioni (sezione Database) oppure `docker compose down -v` e `docker compose up -d --wait`. |
-| Ho cambiato lo schema ma il database non cambia | Gli script partono solo alla creazione: `docker compose down -v` e poi `docker compose up -d --wait`. |
+| Dopo un pull mancano tabelle | Applicare le migrazioni mancanti indicate nella sezione Database, senza eliminare il volume. |
+| Ho cambiato lo schema ma il database non cambia | Gli script `db/init` partono solo alla creazione: sul database esistente eseguire la migrazione corrispondente. |
 | `mvnw test` fallisce con "MySQL Server locale non trovato" | I test del database cercano un MySQL Server installato sul PC. Se non c'è, escluderli con `.\mvnw test -DexcludedGroups=database`. |
 ---
 
 By IDisagili.
+
+## US22 / US17: migrazioni e integrazione Sprint 3
+
+Le migrazioni di Antonio sono ora `08_assegnazione_caposala.sql` e
+`09_richieste_malattia.sql`: i numeri 06 e 07 sono riservati alle migrazioni
+assenze e richieste ferie/permessi di Edoardo su main. La rinomina non richiede
+alcuna cancellazione o ricreazione delle tabelle.
+
+| Situazione locale | Operazione |
+|---|---|
+| Database nuovo | Gli script `db/init` includono caposala, richieste e certificati con stato e nota. Non eseguire di nuovo le CREATE TABLE delle migrazioni. |
+| Database precedente a US22/US17 | Applicare 08, poi 09. La nuova 09 comprende gia stato e nota. |
+| Gia applicate le vecchie `06_assegnazione_caposala.sql` e `07_richieste_malattia.sql` | Non ripetere 08/09. Applicare soltanto `10_stato_certificato.sql`. |
+
+La 10 aggiunge le colonne mancanti senza cancellare richieste o PDF; i documenti
+preesistenti ricevono `INVIATO` e nota nulla. Le colonne gia presenti non sono
+riscritte. Prima verificare che esista `certificato_malattia`.
+Le migrazioni di Edoardo `06_assenze.sql` e `07_richieste_assenza.sql` sono incluse:
+su un database esistente applicarle se mancanti, nell'ordine 06 e 07.
+
+Esempio PowerShell per aggiornare un database US17 gia esistente:
+
+```powershell
+docker compose up -d --wait db
+docker compose cp ./db/migrations/10_stato_certificato.sql db:/tmp/10_stato_certificato.sql
+docker compose exec -T db sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER $MYSQL_DATABASE < /tmp/10_stato_certificato.sql'
+'DESCRIBE certificato_malattia;' | docker compose exec -T db sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER $MYSQL_DATABASE'
+```
+
+Per le migrazioni 08/09 usare lo stesso procedimento di copia ed esecuzione,
+sostituendo il nome del file, solo se le relative tabelle non esistono.
+Non usare `docker compose down -v` per aggiornare dati da conservare.
+
+### Contratto di integrazione
+
+- `GenerazioneTurniService.Esito.violazioni` contiene soltanto i vincoli dei turni;
+  i messaggi US22 sono in `avvisiCaposala`, lista separata e immutabile.
+- Dopo l'integrazione con US06A la proposta e la conferma automatica dei caposala avvengono
+  **dopo l'intera analisi di copertura**, incluso `piano = analisi.piano()`.
+  Applicarle prima perderebbe gli incarichi sul piano ricostruito da Edoardo.
+- Ogni `CertificatoMalattia` conserva il proprio `stato` e `notaCaposala`.
+  Gli stati condivisi sono `INVIATO`, `DA_CORREGGERE`, `DA_VALIDARE`, `VALIDATO`,
+  `RIFIUTATO`; la nota e facoltativa, massimo 2000 caratteri.
+- Invio iniziale e proroga personale creano documenti `INVIATO` senza nota:
+  il dipendente non puo attribuirsi una validazione o la nota del caposala.
+- Questa modifica prepara dati e persistenza. Le transizioni US23/US15,
+  l'inoltro diretto `DA_VALIDARE` in assenza di caposala, autore/data del controllo
+  e la visualizzazione degli stati nella lista restano da integrare.

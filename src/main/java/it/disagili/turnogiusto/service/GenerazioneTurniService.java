@@ -78,15 +78,26 @@ public class GenerazioneTurniService {
     /** Restituisce il piano e i dati necessari per mostrarlo, compreso lo stato della verifica. */
     public record Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
                         boolean controlloEseguito, List<String> violazioni,
-                        List<SuggerimentoAssunzione> assunzioni, List<String> problemiCopertura) {
-        // Compatibilita con i chiamanti e i test delle altre user story.
+                        List<SuggerimentoAssunzione> assunzioni, List<String> problemiCopertura,
+                        List<String> avvisiCaposala) {
+        // Manteniamo i costruttori usati dalle due US: ogni categoria ha una lista distinta.
+        public Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
+                     boolean controlloEseguito, List<String> violazioni,
+                     List<SuggerimentoAssunzione> assunzioni, List<String> problemiCopertura) {
+            this(piano, nomiDipendenti, controlloEseguito, violazioni, assunzioni, problemiCopertura, List.of());
+        }
+        public Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
+                     boolean controlloEseguito, List<String> violazioni, List<String> avvisiCaposala) {
+            this(piano, nomiDipendenti, controlloEseguito, violazioni, List.of(), List.of(), avvisiCaposala);
+        }
         public Esito(PianoSettimanale piano, Map<Integer, String> nomiDipendenti,
                      boolean controlloEseguito, List<String> violazioni) {
-            this(piano, nomiDipendenti, controlloEseguito, violazioni, List.of(), List.of());
+            this(piano, nomiDipendenti, controlloEseguito, violazioni, List.of(), List.of(), List.of());
         }
         public Esito {
             nomiDipendenti = Map.copyOf(nomiDipendenti);
             violazioni = List.copyOf(violazioni);
+            avvisiCaposala = List.copyOf(avvisiCaposala);
             assunzioni = List.copyOf(assunzioni);
             problemiCopertura = List.copyOf(problemiCopertura);
         }
@@ -95,7 +106,7 @@ public class GenerazioneTurniService {
     /**
      * Genera una nuova bozza in memoria. I turni confinanti sono assegnazioni che iniziano
      * fuori dalla settimana, anche quando terminano al suo interno. US06B potrà passarli
-     * dopo averli letti dalla propria persistenza.
+      * dopo averli letti dalla propria persistenza.
      */
     public Esito genera(LocalDate lunedi, Map<Servizio, OrarioServizio> orari, Set<LocalDate> festivi,
                        List<AssegnazioneTurno> confinanti) throws SQLException {
@@ -127,10 +138,32 @@ public class GenerazioneTurniService {
         }
 
         List<Turno> richiesti = creaTurniRichiesti(lunedi, orari, giorniFestivi, fabbisogni.trovaTutti());
+        return generaDaTurni(lunedi, richiesti, storico, List.of());
+    }
+
+    /** US11: prova l'assenza soltanto in memoria, riusando tutte le regole di US06A. */
+    public Esito simulaAssenza(LocalDate lunedi, PianoSettimanale salvato,
+                              List<AssegnazioneTurno> confinanti, Assenza ipotetica) throws SQLException {
+        PianoSettimanale.verificaInizioSettimana(lunedi);
+        if (salvato != null && !salvato.inizioSettimana().equals(lunedi)) {
+            throw new IllegalArgumentException("Il piano appartiene a un'altra settimana.");
+        }
+        // Il piano conserva gia' fabbisogni e orari dei festivi scelti dal titolare.
+        // Senza piano si usa il calendario ordinario: US11 lo segnala come provvisorio.
+        List<Turno> richiesti = salvato == null
+                ? creaTurniRichiesti(lunedi, f -> OrariTurni.per(f.getRuolo(), f.getServizio()),
+                        Set.of(), fabbisogni.trovaTutti())
+                : salvato.turni();
+        return generaDaTurni(lunedi, richiesti, copiaConfinanti(lunedi, confinanti), List.of(ipotetica));
+    }
+
+    private Esito generaDaTurni(LocalDate lunedi, List<Turno> richiesti,
+                                List<AssegnazioneTurno> storico, List<Assenza> ipotetiche) throws SQLException {
         // Il turno di domenica puo terminare lunedi: leggiamo fino alla fine reale dell'ultimo turno.
         LocalDateTime finePeriodo = richiesti.stream().map(Turno::fine).max(Comparator.naturalOrder())
                 .orElse(lunedi.plusWeeks(1).atStartOfDay());
-        List<Assenza> indisponibilita = assenze.trovaNelPeriodo(lunedi.atStartOfDay(), finePeriodo);
+        List<Assenza> indisponibilita = new ArrayList<>(assenze.trovaNelPeriodo(lunedi.atStartOfDay(), finePeriodo));
+        indisponibilita.addAll(ipotetiche);
         DatiDipendenti dati = caricaDipendenti(lunedi, richiesti, storico);
         Map<Integer, List<Disponibilita>> finestrePerDipendente = new HashMap<>();
         List<Turno> turni = new ArrayList<>();
@@ -209,8 +242,35 @@ public class GenerazioneTurniService {
                 problemiCopertura = analisi.problemi();
             }
         }
-        List<String> violazioni = verificatore == null ? List.of() : verifica(piano, storico, dati.contratti());
-        return new Esito(piano, dati.nomi(), verificatore != null, violazioni, assunzioni, problemiCopertura);
+        // US22: proponiamo i caposala DOPO ottimizzazione e analisi di copertura.
+        // L'analisi puo ricostruire il piano: usiamo quindi le assegnazioni finali,
+        // evitando di perdere incarichi applicati a una versione precedente.
+        // Riutilizziamo i contratti già caricati per ogni giorno.
+        // Le proposte non aggiungono persone, posti o ore al piano.
+        piano = new CaposalaService().proponi(piano, dati.perGiorno());
+        // Conferma automatica della scelta nella bozza; il salvataggio resta esplicito.
+        // I servizi senza candidati mantengono l'avviso di incarico mancante.
+        piano = new PianoSettimanale(piano.inizioSettimana(), piano.turni(), piano.caposala().stream()
+                .map(a -> new it.disagili.turnogiusto.model.AssegnazioneCaposala(
+                        a.giorno(), a.servizio(), a.dipendenteId(), true)).toList());
+
+        List<String> violazioni = new ArrayList<>(verificatore == null
+                ? List.of() : verifica(piano, storico, dati.contratti()));
+        // US22 si valuta solo sul piano finale, mai durante la scelta dei candidati:
+        // la conferma mancante non deve essere trattata come un turno vietato da US07.
+        // Le righe di ruoli diversi condividono un unico avviso per giorno e servizio.
+        var serviziControllati = new java.util.HashSet<String>();
+        List<String> avvisiCaposala = new ArrayList<>();
+        var controlloCaposala = new CaposalaService();
+        for (Turno turno : piano.turni()) {
+            LocalDate giorno = turno.inizio().toLocalDate();
+            String chiave = giorno + "/" + turno.servizio().name();
+            if (!serviziControllati.add(chiave)) continue;
+            controlloCaposala.avviso(piano, giorno, turno.servizio(), dati.perGiorno().get(giorno))
+                    .ifPresent(avviso -> avvisiCaposala.add("US22 - " + giorno + " - "
+                            + turno.servizio() + ": " + avviso));
+        }
+        return new Esito(piano, dati.nomi(), verificatore != null, violazioni, assunzioni, problemiCopertura, avvisiCaposala);
     }
 
     /** Verifica il piano completo risultante da una modifica, con i contratti riletti dal database. */
