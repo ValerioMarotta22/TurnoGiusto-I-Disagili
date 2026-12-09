@@ -66,6 +66,10 @@
             <Menu fx:id="menuValutazioneRichieste" text="Richieste ferie e permessi">
                 <MenuItem text="Valuta richieste" onAction="#apriValutazioneRichieste"/>
             </Menu>
+            <!-- Inserito nella barra solo dopo la verifica di un incarico non terminato. -->
+            <Menu fx:id="menuGestioneCaposala" text="Gestione caposala">
+                <MenuItem text="Accedi al servizio" onAction="#apriGestioneCaposala"/>
+            </Menu>
             <Menu fx:id="menuAccount" text="Account">
                 <MenuItem fx:id="voceUtente" text="Nessun utente collegato" disable="true"/>
                 <SeparatorMenuItem/>

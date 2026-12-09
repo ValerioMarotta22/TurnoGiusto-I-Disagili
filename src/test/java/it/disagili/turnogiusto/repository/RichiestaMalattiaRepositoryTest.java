@@ -43,6 +43,9 @@ class RichiestaMalattiaRepositoryTest {
                                 case "executeUpdate":
                                     assertTrue(inserimento);
                                     assertEquals(42, parametri.get(1));
+                                    if (sql.contains("INSERT INTO certificato_servizio")) {
+                                        eventi.add("collega"); return 0;
+                                    }
                                     eventi.add("inserisci");
                                     if (caso.equals("errorePdf")) throw new SQLException("errore PDF");
                                     return 1;
@@ -81,7 +84,7 @@ class RichiestaMalattiaRepositoryTest {
                     });
             if (caso.equals("ok")) {
                 assertDoesNotThrow(operazione);
-                assertEquals(List.of("blocca", "leggiDocumenti", "verifica", "inserisci", "commit", "close"), eventi);
+                assertEquals(List.of("blocca", "leggiDocumenti", "verifica", "inserisci", "collega", "commit", "close"), eventi);
             } else {
                 assertThrows(Exception.class, operazione);
                 assertFalse(eventi.contains("commit"));
@@ -139,7 +142,7 @@ class RichiestaMalattiaRepositoryTest {
         var db = new JdbcSimulato();
         var richiesta = richiesta();
         assertEquals(42, new RichiestaMalattiaRepository(db::apri).salvaNuova(richiesta, INVIO));
-        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "commit", "chiudi"), db.eventi);
+        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "collega", "commit", "chiudi"), db.eventi);
         assertEquals(Map.of(1, 5, 2, "Malattia", 3, INVIO), db.parametriRichiesta);
         var documento = richiesta.certificati().getFirst();
         assertEquals(42, db.parametriDocumento.get(1));
@@ -150,7 +153,7 @@ class RichiestaMalattiaRepositoryTest {
         assertEquals(INVIO, db.parametriDocumento.get(6));
         assertEquals("INVIATO", db.parametriDocumento.get(7));
         assertNull(db.parametriDocumento.get(8));
-        assertEquals(2, db.statementChiusi);
+        assertEquals(3, db.statementChiusi);
         assertTrue(db.risultatiChiusi);
     }
 
@@ -163,6 +166,15 @@ class RichiestaMalattiaRepositoryTest {
         assertSame(db.erroreDocumento, errore);
         assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "rollback", "chiudi"), db.eventi);
         assertEquals(2, db.statementChiusi);
+    }
+
+    @Test
+    void erroreSulCollegamentoAnnullaAncheRichiestaEPdf() {
+        var db = new JdbcSimulato();
+        db.erroreCollegamento = new SQLException("collegamento non salvato");
+        assertSame(db.erroreCollegamento, assertThrows(SQLException.class,
+                () -> new RichiestaMalattiaRepository(db::apri).salvaNuova(richiesta(), INVIO)));
+        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "collega", "rollback", "chiudi"), db.eventi);
     }
 
     @Test
@@ -203,7 +215,7 @@ class RichiestaMalattiaRepositoryTest {
         db.erroreCommit = new SQLException("commit fallito");
         assertSame(db.erroreCommit, assertThrows(SQLException.class,
                 () -> new RichiestaMalattiaRepository(db::apri).salvaNuova(richiesta(), INVIO)));
-        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "commit", "rollback", "chiudi"), db.eventi);
+        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "collega", "commit", "rollback", "chiudi"), db.eventi);
     }
 
     @Test
@@ -223,7 +235,7 @@ class RichiestaMalattiaRepositoryTest {
         final List<String> eventi = new ArrayList<>();
         final Map<Integer, Object> parametriRichiesta = new HashMap<>();
         final Map<Integer, Object> parametriDocumento = new HashMap<>();
-        SQLException erroreDocumento, erroreRollback, erroreCommit;
+        SQLException erroreDocumento, erroreRollback, erroreCommit, erroreCollegamento;
         boolean chiavePresente = true, risultatiChiusi;
         int righeDocumento = 1, statementChiusi;
 
@@ -234,6 +246,18 @@ class RichiestaMalattiaRepositoryTest {
                     case "setAutoCommit": eventi.add("auto:" + args[0]); return null;
                     case "prepareStatement":
                         String sql = (String) args[0];
+                        if (sql.contains("INSERT INTO certificato_servizio")) {
+                            return proxy(PreparedStatement.class, (o, m, a) -> switch (m.getName()) {
+                                case "setInt" -> { assertEquals(42, a[1]); yield null; }
+                                case "executeUpdate" -> {
+                                    eventi.add("collega");
+                                    if (erroreCollegamento != null) throw erroreCollegamento;
+                                    yield 0;
+                                }
+                                case "close" -> { statementChiusi++; yield null; }
+                                default -> throw new AssertionError(m.getName());
+                            });
+                        }
                         if (sql.contains("INSERT INTO richiesta_malattia")) {
                             assertEquals(Statement.RETURN_GENERATED_KEYS, args[1]);
                             return statement(true);

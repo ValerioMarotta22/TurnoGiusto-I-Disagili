@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!-- Accesso a un solo servizio: nessun dato riservato prima della verifica. -->
+<VBox spacing="16" stylesheets="@disponibilita.css" styleClass="pagina"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="it.disagili.turnogiusto.ui.GestioneCaposalaController">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <Label text="Gestione caposala" styleClass="titolo"/>
+    <Label text="Inserisci il codice del servizio in cui sei caposala. Il codice è personale e apre solo quel servizio."
+           wrapText="true"/>
+    <Label text="Codice del servizio"/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <TextField fx:id="codice" promptText="Incolla il codice del servizio" prefColumnCount="34"
+                   onAction="#onAccedi" accessibleText="Codice del servizio" HBox.hgrow="ALWAYS"/>
+        <Button fx:id="accedi" text="Accedi" onAction="#onAccedi" styleClass="principale"/>
+    </HBox>
+    <Label fx:id="messaggio" text="Inserisci un codice per accedere a un servizio." wrapText="true" styleClass="stato"/>
+    <VBox fx:id="dettaglio" spacing="12" visible="false" managed="false">
+        <Separator/>
+        <Label fx:id="servizio" styleClass="sottotitolo"/>
+        <Label text="Certificati relativi al servizio"/>
+        <TableView fx:id="certificati" prefHeight="300">
+            <columns>
+                <TableColumn fx:id="nomeDipendente" text="Dipendente" prefWidth="190"/>
+                <TableColumn fx:id="titoloRichiesta" text="Richiesta" prefWidth="230"/>
+                <TableColumn fx:id="periodo" text="Periodo" prefWidth="200"/>
+            </columns>
+        </TableView>
+        <Button fx:id="apriCertificato" text="Apri certificato" onAction="#onApriCertificato"/>
+        <Button fx:id="esciServizio" text="Esci dal servizio" onAction="#onEsciServizio"/>
+    </VBox>
+</VBox>

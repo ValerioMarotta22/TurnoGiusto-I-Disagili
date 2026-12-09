@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<!-- Lo stato US15 non viene mostrato. Il caposala puo solo consultare e commentare. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="it.disagili.turnogiusto.ui.ControlloCertificatoController"
+      spacing="12" prefWidth="760" prefHeight="620">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <Label fx:id="titolo" style="-fx-font-size: 20px; -fx-font-weight: bold;" wrapText="true"/>
+    <Label fx:id="periodo"/>
+    <HBox spacing="12">
+        <Button fx:id="scarica" text="Salva copia PDF" onAction="#onScarica"/>
+        <Button fx:id="aggiorna" text="Aggiorna" onAction="#onAggiorna"/>
+    </HBox>
+    <Label text="Commenti dei caposala dei servizi interessati"/>
+    <ListView fx:id="commenti" VBox.vgrow="ALWAYS" prefHeight="240"/>
+    <Label text="Nuovo commento (facoltativo)"/>
+    <TextArea fx:id="nuovoCommento" prefRowCount="3" wrapText="true"
+              promptText="Massimo 2000 caratteri. Il commento inviato non e modificabile."/>
+    <Label fx:id="messaggio" wrapText="true"/>
+    <HBox spacing="12">
+        <Button fx:id="indietro" text="Indietro" onAction="#onIndietro"/>
+        <Button fx:id="invia" text="Aggiungi commento" onAction="#onInvia"/>
+    </HBox>
+</VBox>

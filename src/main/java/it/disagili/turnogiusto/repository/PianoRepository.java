@@ -80,6 +80,8 @@ public class PianoRepository {
             boolean autoCommitPrecedente = connessione.getAutoCommit();
             connessione.setAutoCommit(false);
             try {
+                // Prima di sostituire il piano conserviamo i servizi del dipendente malato.
+                CollegamentiCertificati.perSettimana(connessione, lunedi);
                 // PASSO 2 - tolgo il piano della stessa settimana, se c'e'. Le chiavi esterne con
                 // ON DELETE CASCADE cancellano da sole i suoi turni e le sue assegnazioni.
                 try (PreparedStatement elimina = connessione.prepareStatement(
@@ -102,6 +104,8 @@ public class PianoRepository {
                 // US22: stessa connessione e stessa transazione del piano.
                 // Un errore sugli incarichi annulla anche la sostituzione del vecchio piano.
                 inserisciCaposala(connessione, pianoId, piano.caposala());
+                // Include anche certificati inviati prima della creazione di questo piano.
+                CollegamentiCertificati.perSettimana(connessione, lunedi);
 
                 // PASSO 5 - tutto e' andato bene: rendo definitivo.
                 connessione.commit();

@@ -16,6 +16,8 @@ public enum Funzione {
     LE_MIE_DISPONIBILITA,
     /** I propri turni della settimana. */
     I_MIEI_TURNI,
+    /** Accesso US23: l'incarico effettivo viene verificato dal service. */
+    GESTIONE_CAPOSALA,
     /** Invio e storico personale dei certificati di malattia (US17). */
     LE_MIE_RICHIESTE_MALATTIA,
     /** Invio e consultazione delle proprie richieste ferie/permessi (US10). */

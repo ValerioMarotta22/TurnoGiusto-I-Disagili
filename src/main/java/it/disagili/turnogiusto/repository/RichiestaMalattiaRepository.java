@@ -288,5 +288,7 @@ public class RichiestaMalattiaRepository {
                 );
             }
         }
+        // US23: primo invio e proroghe conservano i servizi coinvolti nello stesso commit.
+        CollegamentiCertificati.perRichiesta(connessione, richiestaId);
     }
 }

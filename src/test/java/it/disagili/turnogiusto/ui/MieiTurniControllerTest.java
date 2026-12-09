@@ -36,6 +36,47 @@ class MieiTurniControllerTest {
     private static final Utente TITOLARE = new Utente(1, "titolare", TipoUtente.TITOLARE, null, "Titolare", false);
 
     @Test
+    void codicePersonaleSiMostraSoloDopoIlSalvataggioESiPuoCopiare() throws Exception {
+        var turni = new ServiceFinto();
+        turni.risposta = new MieiTurniService.Settimana(true, List.of(cenaDelSabato()), Duration.ofHours(6),
+                List.of(new MieiTurniService.CaposalaServizio(INIZIO.toLocalDate(), Servizio.CENA, 5, "Anna", true)));
+        var lavori = new java.util.ArrayList<Runnable>();
+        boolean[] errore = {false};
+        var gestione = new it.disagili.turnogiusto.service.GestioneCaposalaService() {
+            @Override public it.disagili.turnogiusto.model.AccessoServizioCaposala ottieniCodice(
+                    Utente utente, LocalDate giorno, Servizio servizio) throws SQLException {
+                assertEquals(ANNA, utente);
+                assertEquals(INIZIO.toLocalDate(), giorno);
+                assertEquals(Servizio.CENA, servizio);
+                if (errore[0]) throw new IllegalArgumentException("Servizio terminato");
+                return new it.disagili.turnogiusto.model.AccessoServizioCaposala("ABC123", 5, giorno, servizio);
+            }
+        };
+        var controller = new MieiTurniController(turni, ANNA, gestione, lavori::add);
+        var radice = suJavaFx(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/ui/miei-turni-view.fxml"));
+            loader.setControllerFactory(tipo -> controller);
+            return (Parent) loader.load();
+        });
+        suJavaFx(() -> { controller.mostraCodice(cenaDelSabato()); controller.mostraCodice(cenaDelSabato()); return null; });
+        assertEquals(1, lavori.size());
+        lavori.removeFirst().run(); suJavaFx(() -> null);
+        suJavaFx(() -> {
+            assertEquals("ABC123", ((javafx.scene.control.TextField) radice.lookup("#codiceCaposala")).getText());
+            ((Button) radice.lookup("#copiaCodice")).fire();
+            assertEquals("ABC123", javafx.scene.input.Clipboard.getSystemClipboard().getString());
+            ((Button) radice.lookup("#mostra")).fire();
+            assertEquals("", ((javafx.scene.control.TextField) radice.lookup("#codiceCaposala")).getText());
+            return null;
+        });
+        errore[0] = true;
+        suJavaFx(() -> { controller.mostraCodice(cenaDelSabato()); return null; });
+        lavori.removeFirst().run(); suJavaFx(() -> null);
+        assertTrue(testo(radice, "messaggio").contains("terminato"));
+        assertTrue(suJavaFx(() -> ((Button) radice.lookup("#copiaCodice")).isDisabled()));
+    }
+
+    @Test
     void mostraIlProprioIncaricoIlNomeDelCollegaELaRimozione() throws Exception {
         ServiceFinto service = new ServiceFinto();
         var giorno = INIZIO.toLocalDate();

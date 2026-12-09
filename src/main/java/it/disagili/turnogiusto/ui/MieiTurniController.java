@@ -56,16 +56,77 @@ public class MieiTurniController {
 
     private final MieiTurniService servizio;
     private final Utente utente;
+    private it.disagili.turnogiusto.service.GestioneCaposalaService gestioneCaposala =
+            new it.disagili.turnogiusto.service.GestioneCaposalaService();
+    private java.util.concurrent.Executor esecutoreCodice = lavoro -> {
+        Thread thread = new Thread(lavoro, "codice-caposala");
+        thread.setDaemon(true);
+        thread.start();
+    };
+    @FXML private javafx.scene.control.TextField codiceCaposala;
+    @FXML private Button copiaCodice;
+    private long versioneCodice;
+    private boolean codiceInCorso;
+    private boolean controllaSessione;
 
     // Uso normale: il dipendente e' quello collegato in questo momento.
     public MieiTurniController() {
         this(new MieiTurniService(), SessioneUtente.corrente().orElse(null));
+        controllaSessione = true;
     }
 
     // Per i test: service finto e utente deciso dal test.
     MieiTurniController(MieiTurniService servizio, Utente utente) {
         this.servizio = servizio;
         this.utente = utente;
+    }
+
+    MieiTurniController(MieiTurniService servizio, Utente utente,
+                        it.disagili.turnogiusto.service.GestioneCaposalaService gestione,
+                        java.util.concurrent.Executor esecutore) {
+        this(servizio, utente);
+        gestioneCaposala = gestione;
+        esecutoreCodice = esecutore;
+    }
+
+    /** Il repository ricontrolla identita, incarico e fine effettiva del servizio. */
+    void mostraCodice(Turno turno) {
+        if (codiceInCorso || turno == null || !testoCaposala(turno).equals("Sei il caposala")) return;
+        if (controllaSessione && !java.util.Objects.equals(utente, SessioneUtente.corrente().orElse(null))) return;
+        long versione = ++versioneCodice;
+        codiceInCorso = true;
+        codiceCaposala.clear();
+        copiaCodice.setDisable(true);
+        info("Lettura del codice in corso…");
+        var lavoro = new javafx.concurrent.Task<it.disagili.turnogiusto.model.AccessoServizioCaposala>() {
+            @Override protected it.disagili.turnogiusto.model.AccessoServizioCaposala call() throws SQLException {
+                return gestioneCaposala.ottieniCodice(utente, turno.inizio().toLocalDate(), turno.servizio());
+            }
+        };
+        lavoro.setOnSucceeded(e -> {
+            if (versione != versioneCodice) return;
+            codiceInCorso = false;
+            if (controllaSessione && !java.util.Objects.equals(utente, SessioneUtente.corrente().orElse(null))) return;
+            codiceCaposala.setText(lavoro.getValue().codice());
+            copiaCodice.setDisable(false);
+            info("Codice per " + turno.servizio() + " del " + turno.inizio().format(DATA)
+                    + ". Usalo in Gestione caposala; scade alla fine del servizio.");
+        });
+        lavoro.setOnFailed(e -> {
+            if (versione != versioneCodice) return;
+            codiceInCorso = false;
+            errore(lavoro.getException() instanceof IllegalArgumentException
+                    ? "Incarico non disponibile o servizio terminato. Aggiorna i turni."
+                    : "Impossibile leggere il codice. Verifica che il database sia aggiornato e riprova.");
+        });
+        esecutoreCodice.execute(lavoro);
+    }
+
+    @FXML private void onCopiaCodice() {
+        if (codiceCaposala.getText().isBlank()) return;
+        var contenuto = new javafx.scene.input.ClipboardContent();
+        contenuto.putString(codiceCaposala.getText());
+        javafx.scene.input.Clipboard.getSystemClipboard().setContent(contenuto);
     }
 
     @FXML
@@ -83,6 +144,19 @@ public class MieiTurniController {
             }
         });
         caposalaColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(testoCaposala(c.getValue())));
+        caposalaColonna.setCellFactory(colonna -> new javafx.scene.control.TableCell<>() {
+            @Override protected void updateItem(String testo, boolean vuota) {
+                super.updateItem(testo, vuota);
+                setText(null);
+                setGraphic(null); // Le celle sono riutilizzate: non lasciare codici o pulsanti di altre righe.
+                if (vuota || testo == null) return;
+                if (testo.equals("Sei il caposala")) {
+                    Button mostraCodice = new Button("Mostra codice");
+                    mostraCodice.setOnAction(e -> MieiTurniController.this.mostraCodice(getTableRow().getItem()));
+                    setGraphic(new javafx.scene.layout.VBox(4, new Label(testo), mostraCodice));
+                } else setText(testo);
+            }
+        });
         giornoColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().inizio().format(GIORNO)));
         servizioColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().servizio().toString()));
         orarioColonna.setCellValueFactory(c -> new ReadOnlyStringWrapper(
@@ -100,6 +174,10 @@ public class MieiTurniController {
 
     @FXML
     private void onMostra() {
+        versioneCodice++;
+        codiceInCorso = false;
+        codiceCaposala.clear();
+        copiaCodice.setDisable(true);
         if (utente == null || utente.dipendenteId() == null) {
             return;
         }

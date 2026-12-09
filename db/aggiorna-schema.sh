@@ -53,5 +53,9 @@ crea_se_manca certificato_malattia migrations/09_richieste_malattia.sql
 # Aggiornamento gia previsto da Antonio per le installazioni US17 precedenti.
 # Lo script 10 aggiunge solo stato/nota mancanti, conservando quelli esistenti.
 sql < migrations/10_stato_certificato.sql
-echo 'Schema aggiornato. Nessun seed o aggiornamento dei dati eseguito.'
+# US23: conserva i codici esistenti; crea la tabella solo se manca.
+crea_se_manca codice_servizio_caposala migrations/11_gestione_caposala.sql
+# US23: tabelle additive e recupero dei legami dai piani attuali, senza alterare documenti.
+sql < migrations/12_commenti_certificati.sql
+echo 'Schema aggiornato. Documenti e commenti conservati; collegamenti ai servizi aggiornati.'
 sql -e 'SHOW TABLES'

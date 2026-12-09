@@ -33,6 +33,9 @@ class MainControllerPermessiTest {
 
     private BorderPane radice;
     private MainController controller;
+    private final java.util.List<Runnable> lavoriCaposala = new java.util.ArrayList<>();
+    private boolean incaricoValido;
+    private boolean erroreCaposala;
 
     @AfterEach
     void esci() {
@@ -47,6 +50,13 @@ class MainControllerPermessiTest {
         }
         suJavaFx(() -> {
             FXMLLoader caricatore = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/main-view.fxml"));
+            caricatore.setControllerFactory(tipo -> new MainController(
+                    new it.disagili.turnogiusto.service.GestioneCaposalaService() {
+                        @Override public boolean puoVedereGestioneCaposala(Utente corrente) throws java.sql.SQLException {
+                            if (erroreCaposala) throw new java.sql.SQLException("Errore simulato");
+                            return incaricoValido;
+                        }
+                    }, lavoriCaposala::add));
             radice = caricatore.load();
             controller = caricatore.getController();
             return null;
@@ -55,6 +65,55 @@ class MainControllerPermessiTest {
 
     private List<String> menu() throws Exception {
         return suJavaFx(() -> ((MenuBar) radice.getTop()).getMenus().stream().map(Menu::getText).toList());
+    }
+
+    private void completaVerificaCaposala() throws Exception {
+        lavoriCaposala.removeFirst().run();
+        suJavaFx(() -> null);
+    }
+
+    @Test
+    void clicDuranteLaVerificaAttendeIlRisultatoSenzaDuplicareLaLettura() throws Exception {
+        incaricoValido = true;
+        apriComplessivamente(TEMPO_PIENO);
+        provaAdAprire("apriGestioneCaposala");
+        assertEquals(1, lavoriCaposala.size());
+        completaVerificaCaposala();
+        assertNotNull(suJavaFx(() -> radice.lookup("#codice")));
+    }
+
+    @Test
+    void menuCaposalaRichiedeIncaricoEAperturaRicontrollaLaScadenza() throws Exception {
+        incaricoValido = true;
+        apriComplessivamente(TEMPO_PIENO);
+        assertFalse(menu().contains("Gestione caposala"));
+        completaVerificaCaposala();
+        assertTrue(menu().contains("Gestione caposala"));
+        provaAdAprire("apriGestioneCaposala");
+        completaVerificaCaposala();
+        assertNotNull(suJavaFx(() -> radice.lookup("#codice")));
+        incaricoValido = false;
+        suJavaFx(() -> {
+            var metodo = MainController.class.getDeclaredMethod("apriGestioneCaposala");
+            metodo.setAccessible(true); metodo.invoke(controller); return null;
+        });
+        completaVerificaCaposala();
+        assertFalse(menu().contains("Gestione caposala"));
+        assertNull(suJavaFx(() -> radice.lookup("#codice")));
+    }
+
+    @Test
+    void erroreDatabaseOCambioSessioneNonMostranoIlMenuCaposala() throws Exception {
+        erroreCaposala = true;
+        apriComplessivamente(TEMPO_PIENO);
+        completaVerificaCaposala();
+        assertFalse(menu().contains("Gestione caposala"));
+        erroreCaposala = false;
+        incaricoValido = true;
+        apriComplessivamente(TEMPO_PIENO);
+        SessioneUtente.esci();
+        completaVerificaCaposala();
+        assertFalse(menu().contains("Gestione caposala"));
     }
 
     // prova ad aprire una sezione chiamando direttamente il gestore del menu (come farebbe un clic)
