@@ -79,6 +79,7 @@ public class MainController {
     @FXML private Menu menuAccount;
     @FXML private MenuItem voceGenera;
     @FXML private MenuItem voceModifica;
+    @FXML private MenuItem voceConfronto;
     @FXML private MenuItem voceUtente;
 
     // Chi ha fatto l'accesso (null se nessuno: in quel caso non si puo' aprire niente).
@@ -105,12 +106,15 @@ public class MainController {
         togliSeVietato(menuLeMieDisponibilita, Funzione.LE_MIE_DISPONIBILITA);
         togliSeVietato(menuLeMieRichieste, Funzione.LE_MIE_RICHIESTE);
         togliSeVietato(menuValutazioneRichieste, Funzione.VALUTA_RICHIESTE);
-        // Il menu Turni ha due voci con permessi propri: si tolgono singolarmente, e il menu se resta vuoto.
+        // Il menu Turni ha voci con permessi propri: si tolgono singolarmente, e il menu se resta vuoto.
         if (!consentita(Funzione.GENERA_PIANO)) {
             menuTurni.getItems().remove(voceGenera);
         }
         if (!consentita(Funzione.MODIFICA_PIANO)) {
             menuTurni.getItems().remove(voceModifica);
+        }
+        if (!consentita(Funzione.CONFRONTO_EQUITA)) {
+            menuTurni.getItems().remove(voceConfronto);
         }
         if (menuTurni.getItems().isEmpty()) {
             barra.getMenus().remove(menuTurni);
@@ -219,6 +223,14 @@ public class MainController {
     private void apriModificaPiano() {
         if (richiedi(Funzione.MODIFICA_PIANO)) {
             caricaSchermata("ui/modifica-piano-view.fxml");
+        }
+    }
+
+    /** US-20: turni serali e nel weekend a confronto tra i dipendenti. */
+    @FXML
+    private void apriConfrontoEquita() {
+        if (richiedi(Funzione.CONFRONTO_EQUITA)) {
+            caricaSchermata("ui/confronto-equita-view.fxml");
         }
     }
 
