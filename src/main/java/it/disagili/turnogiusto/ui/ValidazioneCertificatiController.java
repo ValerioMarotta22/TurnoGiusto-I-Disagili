@@ -30,7 +30,7 @@ public class ValidazioneCertificatiController {
     @FXML private TableView<Voce> tabella;
     @FXML private TableColumn<Voce, String> dipendenteColonna, dalColonna, alColonna, documentoColonna,
             controlloColonna, notaColonna, statoColonna;
-    @FXML private TextArea motivo;
+    @FXML private TextArea motivo, commenti;
     @FXML private Button aggiorna, scarica, valida, rifiuta;
     @FXML private Label messaggio;
 
@@ -55,11 +55,12 @@ public class ValidazioneCertificatiController {
         colonna(documentoColonna, Voce::nomeFile);
         colonna(controlloColonna, v -> v.controllatoDa() == null
                 ? "Nessun controllo del caposala" : "Controllato da " + v.controllatoDa());
-        colonna(notaColonna, v -> v.notaCaposala() == null ? "" : v.notaCaposala());
+        colonna(notaColonna, v -> v.notaCaposala() == null ? "" : v.notaCaposala().replace("\n", "  |  "));
         // Per il titolare un certificato inviato e' un certificato da validare: aspetta la sua decisione.
         colonna(statoColonna, v -> v.stato() == StatoCertificato.INVIATO ? "Da validare" : StatoCertificatoTesto.di(v.stato()));
         tabella.getSelectionModel().selectedItemProperty().addListener((o, prima, scelta) -> {
             motivo.setText(scelta == null || scelta.motivoRifiuto() == null ? "" : scelta.motivoRifiuto());
+            commenti.setText(scelta == null || scelta.notaCaposala() == null ? "" : scelta.notaCaposala());
             aggiornaPulsanti();
         });
         aggiornaPulsanti();

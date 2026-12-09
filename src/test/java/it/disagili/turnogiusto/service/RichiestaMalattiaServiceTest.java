@@ -150,7 +150,7 @@ class RichiestaMalattiaServiceTest {
         assertThrows(IllegalArgumentException.class, () -> invio.inviaRichiesta(anna(), "Malattia",
                 new CertificatoMalattia(OGGI, OGGI, "falso.pdf", new byte[]{1})));
         assertThrows(IllegalArgumentException.class, () -> invio.inviaRichiesta(anna(), "Malattia",
-                certificato(OGGI.plusDays(1), OGGI.plusDays(2))));
+                certificato(OGGI.plusDays(3), OGGI.plusDays(4))));
         assertEquals(0, repository.chiamate);
     }
 
@@ -251,7 +251,7 @@ class RichiestaMalattiaServiceTest {
     void preparazioneApplicaIlControlloSullInizioFuturo() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.preparaRichiesta(anna(), "Malattia",
-                        certificato(OGGI.plusDays(1), OGGI.plusDays(3))));
+                        certificato(OGGI.plusDays(3), OGGI.plusDays(4))));
     }
 
     @Test
@@ -540,11 +540,23 @@ class RichiestaMalattiaServiceTest {
     }
 
     @Test
-    void rifiutaIlCertificatoInizialeCheParteDomani() {
+    void rifiutaIlCertificatoInizialeOltreDueGiorni() {
         var errore = assertThrows(IllegalArgumentException.class,
                 () -> service.verificaCertificatoIniziale(
-                        certificato(OGGI.plusDays(1), OGGI.plusDays(3))));
+                        certificato(OGGI.plusDays(3), OGGI.plusDays(4))));
         assertTrue(errore.getMessage().contains("data di inizio"));
+    }
+
+    @Test
+    void salvaAncheConInizioDomaniODopodomani() throws SQLException {
+        // Il limite e inclusivo e deve valere anche nel percorso completo di invio.
+        for (int anticipo : new int[]{1, 2}) {
+            var repository = new RepositoryInvio();
+            var documento = certificato(OGGI.plusDays(anticipo), OGGI.plusDays(5));
+            assertEquals(42, servizioInvio(repository).inviaRichiesta(anna(), "Malattia", documento));
+            assertEquals(documento, repository.salvata.certificati().getFirst());
+            assertEquals(1, repository.chiamate);
+        }
     }
 
     @Test
@@ -564,9 +576,9 @@ class RichiestaMalattiaServiceTest {
         var mezzanotteItaliana = new RichiestaMalattiaService(
                 Clock.fixed(Instant.parse("2026-12-05T23:30:00Z"), ROMA));
         assertDoesNotThrow(() -> mezzanotteItaliana.verificaCertificatoIniziale(
-                certificato(OGGI, OGGI)));
+                certificato(OGGI.plusDays(2), OGGI.plusDays(2))));
         assertThrows(IllegalArgumentException.class,
                 () -> mezzanotteItaliana.verificaCertificatoIniziale(
-                        certificato(OGGI.plusDays(1), OGGI.plusDays(1))));
+                        certificato(OGGI.plusDays(3), OGGI.plusDays(3))));
     }
 }

@@ -40,11 +40,21 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
     @AfterEach
     void eliminaCertificatiETitolare() throws SQLException {
         try (Connection c = Database.getConnection();
+             PreparedStatement commenti = c.prepareStatement("""
+                     DELETE m FROM commento_certificato m JOIN certificato_malattia k ON k.id = m.certificato_id
+                     JOIN richiesta_malattia r ON r.id = k.richiesta_id WHERE r.dipendente_id = ?""");
+             PreparedStatement servizi = c.prepareStatement("""
+                     DELETE s FROM certificato_servizio s JOIN certificato_malattia k ON k.id = s.certificato_id
+                     JOIN richiesta_malattia r ON r.id = k.richiesta_id WHERE r.dipendente_id = ?""");
              PreparedStatement documenti = c.prepareStatement("""
                      DELETE c FROM certificato_malattia c JOIN richiesta_malattia r ON r.id = c.richiesta_id
                      WHERE r.dipendente_id = ?""");
              PreparedStatement richieste = c.prepareStatement("DELETE FROM richiesta_malattia WHERE dipendente_id = ?");
              PreparedStatement utente = c.prepareStatement("DELETE FROM utente WHERE id = ?")) {
+            commenti.setInt(1, mario);
+            commenti.executeUpdate();
+            servizi.setInt(1, mario);
+            servizi.executeUpdate();
             documenti.setInt(1, mario);
             documenti.executeUpdate();
             richieste.setInt(1, mario);
@@ -61,6 +71,24 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
         var documento = new CertificatoMalattia(lunedi, lunedi.plusDays(1), "certificato.pdf", pdf,
                 stato, notaCaposala);
         return invii.salvaNuova(new RichiestaMalattia(mario, "Influenza", List.of(documento)), lunedi.atTime(8, 0));
+    }
+
+    // Un commento del caposala come lo scrive US23: il certificato si collega al servizio, poi si commenta.
+    private void commenta(int certificatoId, int autoreId, LocalDate giorno, String servizio, String testo,
+                          LocalDateTime quando) throws SQLException {
+        esegui("INSERT IGNORE INTO certificato_servizio (certificato_id, giorno, servizio) VALUES ("
+                + certificatoId + ", '" + giorno + "', '" + servizio + "')");
+        try (Connection c = Database.getConnection(); PreparedStatement s = c.prepareStatement("""
+                INSERT INTO commento_certificato (certificato_id, autore_id, giorno, servizio, testo, data_invio)
+                VALUES (?, ?, ?, ?, ?, ?)""")) {
+            s.setInt(1, certificatoId);
+            s.setInt(2, autoreId);
+            s.setObject(3, giorno);
+            s.setString(4, servizio);
+            s.setString(5, testo);
+            s.setObject(6, quando);
+            s.executeUpdate();
+        }
     }
 
     private int certificatoDi(int richiestaId) throws SQLException {
@@ -89,18 +117,56 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
     // Criterio 1: documento, periodo, esito del controllo e nota del caposala.
     @Test
     void ilTitolareVedeDocumentoPeriodoControlloENota() throws Exception {
-        // Il controllo del caposala non cambia lo stato: US23 scrive solo chi ha controllato e la nota.
-        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, "Documento leggibile"));
-        esegui("UPDATE certificato_malattia SET controllato_da = " + giulia + " WHERE id = " + id);
+        // Il controllo del caposala non cambia lo stato: US23 aggiunge solo un commento.
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
+        commenta(id, giulia, lunedi, "PRANZO", "Documento leggibile", lunedi.atTime(11, 0));
 
         Voce voce = inElenco(id).orElseThrow();
 
         assertEquals(lunedi, voce.dataInizio());
         assertEquals(lunedi.plusDays(1), voce.dataFine());
         assertEquals("certificato.pdf", voce.nomeFile());
+        assertEquals(StatoCertificato.INVIATO, voce.stato());
         assertEquals("US03-04 Giulia Bianchi", voce.controllatoDa());
-        assertEquals("Documento leggibile", voce.notaCaposala());
+        assertEquals("11/01 pranzo - US03-04 Giulia Bianchi: Documento leggibile", voce.notaCaposala());
         assertArrayEquals(pdf, validazione.documento(titolare, id).contenutoPdf());
+    }
+
+    @Test
+    void ilTitolareLeggeTuttiICommentiDeiCaposalaInOrdineDiInvio() throws Exception {
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
+        commenta(id, giulia, lunedi.plusDays(1), "CENA", "Per la cena ho coperto io", lunedi.atTime(18, 0));
+        commenta(id, giulia, lunedi, "PRANZO", "Per il pranzo ho coperto io", lunedi.atTime(11, 0));
+
+        Voce voce = inElenco(id).orElseThrow();
+
+        assertEquals("US03-04 Giulia Bianchi", voce.controllatoDa()); // un solo autore, nominato una volta
+        assertEquals("""
+                11/01 pranzo - US03-04 Giulia Bianchi: Per il pranzo ho coperto io
+                12/01 cena - US03-04 Giulia Bianchi: Per la cena ho coperto io""", voce.notaCaposala());
+    }
+
+    @Test
+    void iCommentiDiUnCertificatoNonFinisconoSuUnAltro() throws Exception {
+        int commentato = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
+        int senza = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
+        commenta(commentato, giulia, lunedi, "PRANZO", "Controllato", lunedi.atTime(11, 0));
+
+        assertNotNull(inElenco(commentato).orElseThrow().controllatoDa());
+        assertNull(inElenco(senza).orElseThrow().controllatoDa());
+        assertNull(inElenco(senza).orElseThrow().notaCaposala());
+    }
+
+    @Test
+    void ilTitolareValidaAnchePrimaDiLeggereIlControlloEIlCommentoRestaVisibile() throws Exception {
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
+        commenta(id, giulia, lunedi, "PRANZO", "Le date non tornano", lunedi.atTime(11, 0));
+
+        validazione.valida(titolare, id);
+
+        Voce voce = inElenco(id).orElseThrow();
+        assertEquals(StatoCertificato.VALIDATO, voce.stato());
+        assertTrue(voce.notaCaposala().contains("Le date non tornano"));
     }
 
     // Decisione del gruppo: il titolare non aspetta il caposala.

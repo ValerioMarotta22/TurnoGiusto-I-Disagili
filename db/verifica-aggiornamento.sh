@@ -25,6 +25,10 @@ for caso in edoardo antonio parziale vecchio nuovo; do
     root_sql -e "CREATE DATABASE $MYSQL_DATABASE CHARACTER SET utf8mb4"
     creati="$creati $MYSQL_DATABASE"
     for file in init/*.sql; do sql < "$file"; done
+    # Simula installazioni antecedenti a US23; l'aggiornamento ricreera queste tabelle.
+    if [ "$caso" != nuovo ]; then
+        sql -e 'DROP TABLE commento_certificato; DROP TABLE certificato_servizio;'
+    fi
     sql -e "CREATE TABLE futura_us (id INT PRIMARY KEY, nota VARCHAR(100)); INSERT INTO futura_us VALUES (1, 'da conservare');"
     case "$caso" in
         edoardo) sql -e 'DROP TABLE certificato_malattia; DROP TABLE richiesta_malattia; DROP TABLE assegnazione_caposala;' ;;
@@ -32,6 +36,14 @@ for caso in edoardo antonio parziale vecchio nuovo; do
         parziale) sql -e 'DROP TABLE certificato_malattia;' ;;
         vecchio) sql -e 'ALTER TABLE certificato_malattia DROP COLUMN stato, DROP COLUMN nota_caposala;' ;;
     esac
+    # US23: sui database vecchi manca la tabella; su quello nuovo conserviamo
+    # un codice esistente, anche senza un incarico attivo (che non autorizza accessi).
+    if [ "$caso" = nuovo ]; then
+        sql -e "INSERT INTO codice_servizio_caposala (codice,dipendente_id,giorno,servizio)
+            VALUES ('0123456789ABCDEF0123456789ABCDEF',1,'2026-12-01','CENA');"
+    else
+        sql -e 'DROP TABLE codice_servizio_caposala;'
+    fi
     if [ "$caso" = antonio ] || [ "$caso" = vecchio ] || [ "$caso" = nuovo ]; then
         sql -e "INSERT INTO richiesta_malattia VALUES (1, 1, 'Storico', '2026-12-01 10:00:00');
             INSERT INTO certificato_malattia (richiesta_id,data_inizio,data_fine,nome_file,contenuto_pdf,data_invio)
@@ -41,8 +53,20 @@ for caso in edoardo antonio parziale vecchio nuovo; do
         sql -e "INSERT INTO richiesta_assenza (dipendente_id,tipo,inizio,fine,motivo)
             VALUES (1,'FERIE','2027-01-11','2027-01-12','Da conservare');"
     fi
+    if [ "$caso" = nuovo ]; then
+        sql -e "INSERT INTO certificato_servizio VALUES (1,'2026-12-01','CENA');
+            INSERT INTO commento_certificato (certificato_id,autore_id,giorno,servizio,testo,data_invio)
+            VALUES (1,1,'2026-12-01','CENA','Nota da conservare','2026-12-01 12:00:00');"
+    fi
     sh aggiorna-schema.sh > "$caso-primo.log"
-    [ "$(sql -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')" = 15 ]
+    [ "$(sql -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')" = 18 ]
+    [ "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='codice_servizio_caposala'")" = 1 ]
+    if [ "$caso" = nuovo ]; then
+        [ "$(sql -e 'SELECT codice FROM codice_servizio_caposala WHERE dipendente_id=1')" = 0123456789ABCDEF0123456789ABCDEF ]
+        [ "$(sql -e 'SELECT testo FROM commento_certificato WHERE certificato_id=1')" = 'Nota da conservare' ]
+    else
+        [ "$(sql -e 'SELECT COUNT(*) FROM codice_servizio_caposala')" = 0 ]
+    fi
     [ "$(sql -e 'SELECT nota FROM futura_us WHERE id=1')" = 'da conservare' ]
     if [ "$caso" = antonio ] || [ "$caso" = vecchio ] || [ "$caso" = nuovo ]; then
         [ "$(sql -e 'SELECT HEX(contenuto_pdf) FROM certificato_malattia WHERE id=1')" = 255044462D312E34 ]

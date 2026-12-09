@@ -24,6 +24,9 @@ class MenuCertificatiTest {
                 suJavaFx(() -> {
                     if (utente == null) SessioneUtente.esci(); else SessioneUtente.accedi(utente);
                     var loader = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/main-view.fxml"));
+                    // Questa prova riguarda US17: non esegue la lettura US23 in background.
+                    loader.setControllerFactory(tipo -> new it.disagili.turnogiusto.controller.MainController(
+                            new it.disagili.turnogiusto.service.GestioneCaposalaService(), lavoro -> {}));
                     loader.load();
                     var menu = (Menu) loader.getNamespace().get("menuRichiesteCertificati");
                     var barra = (MenuBar) loader.getNamespace().get("barra");

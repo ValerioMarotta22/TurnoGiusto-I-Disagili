@@ -32,6 +32,10 @@
         </columns>
     </TableView>
 
+    <Label text="Commenti del caposala"/>
+    <TextArea fx:id="commenti" prefRowCount="3" wrapText="true" editable="false"
+              promptText="Nessun commento del caposala per il certificato selezionato"
+              accessibleText="Commenti del caposala"/>
     <TextArea fx:id="motivo" prefRowCount="2" wrapText="true"
               promptText="Motivo del rifiuto (obbligatorio per rifiutare)" accessibleText="Motivo del rifiuto"/>
     <HBox spacing="10">

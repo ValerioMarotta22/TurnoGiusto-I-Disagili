@@ -113,9 +113,11 @@ public class RichiestaMalattiaService {
         verificaAllegato(certificato);
         LocalDate oggi = LocalDate.now(orologio);
 
-        if (certificato.dataInizio().isAfter(oggi)) {
+        // Anticipo massimo inclusivo: il 9 si possono indicare anche il 10 e l'11.
+        // La finestra specifica delle proroghe resta gestita da verificaProroga.
+        if (certificato.dataInizio().isAfter(oggi.plusDays(2))) {
             throw new IllegalArgumentException(
-                    "La data di inizio della malattia non può essere futura."
+                    "La data di inizio della malattia può essere al massimo tra due giorni."
             );
         }
     }

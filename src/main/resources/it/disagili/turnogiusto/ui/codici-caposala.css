@@ -1,0 +1,20 @@
+/* Codici inseriti nel proprio incarico: nessuna barra comune a servizi diversi. */
+.incarico-personale { -fx-text-fill: #17345c; -fx-font-weight: bold; }
+.codice-servizio-riga {
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: #17345c;
+    -fx-background-color: #f5fbff;
+    -fx-background-radius: 6;
+    -fx-border-color: #8dbbd7;
+    -fx-border-radius: 6;
+    -fx-padding: 7;
+}
+.copia-codice-riga, .mostra-codice-riga {
+    -fx-background-color: #e6f2fc;
+    -fx-text-fill: #17345c;
+    -fx-background-radius: 6;
+    -fx-padding: 7 10;
+    -fx-cursor: hand;
+}
+.copia-codice-riga:hover, .mostra-codice-riga:hover { -fx-background-color: #cce4f7; }

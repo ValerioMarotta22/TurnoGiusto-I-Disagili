@@ -87,6 +87,22 @@ class ValidazioneCertificatiControllerTest {
     }
 
     @Test
+    void ilRiquadroMostraICommentiDelCertificatoSelezionato() throws Exception {
+        var loader = apri(new ServiceFinto(), TITOLARE);
+
+        suJavaFx(() -> {
+            TableView<Voce> tabella = elemento(loader, "tabella");
+            TextArea commenti = elemento(loader, "commenti");
+            assertEquals("", commenti.getText());
+            tabella.getSelectionModel().select(0);
+            assertEquals("Leggibile", commenti.getText());
+            tabella.getSelectionModel().select(1);
+            assertEquals("", commenti.getText());
+            return null;
+        });
+    }
+
+    @Test
     void siValidaSoloCioCheEDaValidare() throws Exception {
         var servizio = new ServiceFinto();
         var loader = apri(servizio, TITOLARE);

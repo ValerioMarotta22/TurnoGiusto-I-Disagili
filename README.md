@@ -249,7 +249,7 @@ Non usare `docker compose down -v` per aggiornare dati da conservare.
   **dopo l'intera analisi di copertura**, incluso `piano = analisi.piano()`.
   Applicarle prima perderebbe gli incarichi sul piano ricostruito da Edoardo.
 - Ogni `CertificatoMalattia` conserva il proprio `stato` e `notaCaposala`.
-  Gli stati sono tre: `INVIATO`, `VALIDATO`, `RIFIUTATO` (la migrazione 12 ha tolto
+  Gli stati sono tre: `INVIATO`, `VALIDATO`, `RIFIUTATO` (la migrazione 14 ha tolto
   `DA_CORREGGERE` e `DA_VALIDARE`); la nota e facoltativa, massimo 2000 caratteri.
 - Invio iniziale e proroga personale creano documenti `INVIATO` senza nota:
   il dipendente non puo attribuirsi una validazione o la nota del caposala.
@@ -259,17 +259,18 @@ Non usare `docker compose down -v` per aggiornare dati da conservare.
 
 ## US15: validazione dei certificati medici
 
-Menu **Certificati medici** (solo titolare). La migrazione `11_valutazione_certificato.sql` aggiunge
-`controllato_da`, `motivo_rifiuto`, `valutato_il` e `valutato_da`; la `12_stati_certificato_semplificati.sql`
+Menu **Certificati medici** (solo titolare). La migrazione `13_valutazione_certificato.sql` aggiunge
+`motivo_rifiuto`, `valutato_il` e `valutato_da`; la `14_stati_certificato_semplificati.sql`
 riduce gli stati a tre e riporta a `INVIATO` i certificati che erano `DA_VALIDARE` o `DA_CORREGGERE`
-(nota e controllo restano). Le applica `db/aggiorna-schema.ps1`.
+(commenti e note restano). Le applica `db/aggiorna-schema.ps1`.
 
 - Il titolare vede i certificati dal momento dell'invio (`INVIATO`) e puo decidere subito: non aspetta
   il caposala. Il controllo del caposala e una nota in piu, non un passaggio obbligato
   (decisione del gruppo, dicembre).
-- US23 deve solo scrivere `controllato_da` (ID del caposala) e `nota_caposala` sul certificato, **senza
-  cambiare lo stato**: il titolare li legge accanto al documento. Il caposala non controlla piu un
-  certificato con una decisione (`VALIDATO` o `RIFIUTATO`). Un documento sbagliato lo rifiuta il titolare,
-  con un motivo.
+- Il controllo del caposala (US23) **non cambia lo stato**: aggiunge commenti in `commento_certificato`.
+  Il titolare li legge accanto al documento: la colonna "Controllo del caposala" dice chi ha commentato
+  e il riquadro "Commenti del caposala" li mostra tutti, uno per riga (giorno, servizio, autore, testo).
+  Un certificato con una decisione (`VALIDATO` o `RIFIUTATO`) non si commenta piu. Un documento sbagliato
+  lo rifiuta il titolare, con un motivo.
 - Validando, il certificato diventa `VALIDATO` e i suoi giorni entrano nella tabella `assenza` (`MALATTIA`).
 - Rifiutando serve un motivo, che il dipendente legge nelle sue richieste.

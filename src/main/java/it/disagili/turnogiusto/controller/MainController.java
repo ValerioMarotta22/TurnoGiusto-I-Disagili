@@ -36,6 +36,25 @@ import java.util.Optional;
  * Le regole su chi puo' fare cosa stanno in Autorizzazioni, non qui.
  */
 public class MainController {
+    private final it.disagili.turnogiusto.service.GestioneCaposalaService gestioneCaposala;
+    private final java.util.concurrent.Executor esecutoreCaposala;
+    private boolean verificaCaposalaInCorso;
+    private boolean aperturaCaposalaRichiesta;
+
+    public MainController() {
+        this(new it.disagili.turnogiusto.service.GestioneCaposalaService(), lavoro -> {
+            Thread thread = new Thread(lavoro, "menu-caposala");
+            thread.setDaemon(true);
+            thread.start();
+        });
+    }
+
+    /** Permette test del menu senza interrogare il database. */
+    public MainController(it.disagili.turnogiusto.service.GestioneCaposalaService gestione,
+                          java.util.concurrent.Executor esecutore) {
+        gestioneCaposala = java.util.Objects.requireNonNull(gestione);
+        esecutoreCaposala = java.util.Objects.requireNonNull(esecutore);
+    }
 
     // La cartella dove stanno i file FXML (in src/main/resources). Il "/"
     // iniziale significa "parti dalla radice delle risorse".
@@ -52,6 +71,7 @@ public class MainController {
     @FXML private Menu menuFabbisogno;
     @FXML private Menu menuTurni;
     @FXML private Menu menuMieiTurni;
+    @FXML private Menu menuGestioneCaposala;
     @FXML private Menu menuRichiesteCertificati;
     @FXML private Menu menuLeMieDisponibilita;
     @FXML private Menu menuLeMieRichieste;
@@ -72,6 +92,11 @@ public class MainController {
     @FXML
     private void initialize() {
         utente = SessioneUtente.corrente().orElse(null);
+        barra.getMenus().remove(menuGestioneCaposala);
+        // Rivalutiamo quando si torna alla barra: un incarico puo essere scaduto o cambiato.
+        barra.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_ENTERED, e -> verificaMenuCaposala(false));
+        barra.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> verificaMenuCaposala(false));
+        verificaMenuCaposala(false);
 
         // PASSO 1 - tolgo dalla barra i menu che questo utente non puo' usare.
         togliSeVietato(menuDipendenti, Funzione.GESTIONE_DIPENDENTI);
@@ -111,6 +136,53 @@ public class MainController {
 
     private boolean consentita(Funzione funzione) {
         return Autorizzazioni.consentita(utente, funzione);
+    }
+
+    /** Visibilita e apertura sono controllate in background; il codice verra verificato di nuovo. */
+    private void verificaMenuCaposala(boolean apri) {
+        if (verificaCaposalaInCorso) { aperturaCaposalaRichiesta |= apri; return; }
+        Utente corrente = SessioneUtente.corrente().orElse(null);
+        if (!java.util.Objects.equals(utente, corrente)
+                || !Autorizzazioni.consentita(corrente, Funzione.GESTIONE_CAPOSALA)) {
+            barra.getMenus().remove(menuGestioneCaposala);
+            if (apri) mostraMessaggio("Non hai i permessi per aprire questa sezione.");
+            return;
+        }
+        verificaCaposalaInCorso = true;
+        aperturaCaposalaRichiesta = apri;
+        var lavoro = new javafx.concurrent.Task<Boolean>() {
+            @Override protected Boolean call() throws SQLException {
+                return gestioneCaposala.puoVedereGestioneCaposala(corrente);
+            }
+        };
+        lavoro.setOnSucceeded(e -> {
+            verificaCaposalaInCorso = false;
+            boolean apriOra = aperturaCaposalaRichiesta;
+            aperturaCaposalaRichiesta = false;
+            boolean consentito = java.util.Objects.equals(corrente, SessioneUtente.corrente().orElse(null))
+                    && lavoro.getValue();
+            if (!consentito) {
+                barra.getMenus().remove(menuGestioneCaposala);
+                if (apriOra) mostraMessaggio("Non hai servizi attivi o futuri come caposala.");
+            } else {
+                if (!barra.getMenus().contains(menuGestioneCaposala)) {
+                    barra.getMenus().add(barra.getMenus().indexOf(menuAccount), menuGestioneCaposala);
+                }
+                if (apriOra) caricaSchermata("ui/gestione-caposala-view.fxml");
+            }
+        });
+        lavoro.setOnFailed(e -> {
+            verificaCaposalaInCorso = false;
+            boolean apriOra = aperturaCaposalaRichiesta;
+            aperturaCaposalaRichiesta = false;
+            barra.getMenus().remove(menuGestioneCaposala);
+            if (apriOra) mostraMessaggio("Impossibile verificare l'incarico caposala. Riprova.");
+        });
+        esecutoreCaposala.execute(lavoro);
+    }
+
+    @FXML private void apriGestioneCaposala() {
+        verificaMenuCaposala(true);
     }
 
     private void togliSeVietato(Menu menu, Funzione funzione) {

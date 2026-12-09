@@ -70,6 +70,10 @@
             <Menu fx:id="menuCertificati" text="Certificati medici">
                 <MenuItem text="Valida certificati" onAction="#apriValidazioneCertificati"/>
             </Menu>
+            <!-- Inserito nella barra solo dopo la verifica di un incarico non terminato. -->
+            <Menu fx:id="menuGestioneCaposala" text="Gestione caposala">
+                <MenuItem text="Accedi al servizio" onAction="#apriGestioneCaposala"/>
+            </Menu>
             <Menu fx:id="menuAccount" text="Account">
                 <MenuItem fx:id="voceUtente" text="Nessun utente collegato" disable="true"/>
                 <SeparatorMenuItem/>
