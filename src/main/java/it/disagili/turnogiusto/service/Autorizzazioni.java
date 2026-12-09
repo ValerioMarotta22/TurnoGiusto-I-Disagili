@@ -6,7 +6,8 @@ import it.disagili.turnogiusto.model.Utente;
  * Chi puo' fare cosa. E' l'UNICO posto con queste regole: il menu le usa per nascondere le voci e
  * la finestra principale le usa di nuovo prima di aprire una schermata (nascondere non basta).
  *
- *   TITOLARE    -> dipendenti, disponibilita' dei part-time, fabbisogno, generazione e modifica dei turni
+ *   TITOLARE    -> dipendenti, disponibilita' dei part-time, fabbisogno, generazione e modifica dei turni,
+ *                  confronto dei serali e dei weekend
  *   DIPENDENTE  -> i propri turni; le proprie disponibilita' solo se e' part-time
  *   nessun utente collegato -> niente
  *
@@ -23,7 +24,8 @@ public final class Autorizzazioni {
         }
         return switch (utente.tipo()) {
             case TITOLARE -> switch (funzione) {
-                case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO, VALUTA_RICHIESTE -> true;
+                case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO,
+                     CONFRONTO_EQUITA, VALUTA_RICHIESTE -> true;
                 case LE_MIE_DISPONIBILITA, I_MIEI_TURNI, LE_MIE_RICHIESTE_MALATTIA, LE_MIE_RICHIESTE -> false;
                 case VALIDA_CERTIFICATI -> true;
             };
@@ -31,7 +33,8 @@ public final class Autorizzazioni {
                 case I_MIEI_TURNI, LE_MIE_RICHIESTE_MALATTIA, LE_MIE_RICHIESTE -> true;
                 case LE_MIE_DISPONIBILITA -> utente.partTime();
                 case VALIDA_CERTIFICATI -> false; // nemmeno al caposala (US15)
-                case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO, VALUTA_RICHIESTE -> false;
+                case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO,
+                     CONFRONTO_EQUITA, VALUTA_RICHIESTE -> false;
             };
         };
     }
