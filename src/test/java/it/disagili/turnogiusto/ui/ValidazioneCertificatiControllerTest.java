@@ -32,8 +32,9 @@ class ValidazioneCertificatiControllerTest {
     private static class ServiceFinto extends ValidazioneCertificatiService {
         final List<String> chiamate = new ArrayList<>();
         List<Voce> voci = List.of(
-                voce(1, StatoCertificato.DA_VALIDARE, "Anna Neri", "Leggibile"),
-                voce(2, StatoCertificato.VALIDATO, null, null));
+                voce(1, StatoCertificato.INVIATO, "Anna Neri", "Leggibile"),
+                voce(2, StatoCertificato.VALIDATO, null, null),
+                voce(3, StatoCertificato.INVIATO, null, null));
 
         @Override public List<Voce> elenco(Utente utente) throws SQLException {
             return voci;
@@ -77,6 +78,10 @@ class ValidazioneCertificatiControllerTest {
             assertEquals("Leggibile", cella(loader, "notaColonna", 0));
             assertEquals("Da validare", cella(loader, "statoColonna", 0));
             assertEquals("Nessun controllo del caposala", cella(loader, "controlloColonna", 1));
+            // Appena inviato, senza controllo: per il titolare e' gia' da validare.
+            assertEquals("Da validare", cella(loader, "statoColonna", 2));
+            assertEquals("Nessun controllo del caposala", cella(loader, "controlloColonna", 2));
+            assertEquals("Validato", cella(loader, "statoColonna", 1));
             return null;
         });
     }
@@ -95,10 +100,14 @@ class ValidazioneCertificatiControllerTest {
             tabella.getSelectionModel().select(0);
             assertFalse(valida.isDisabled());
             valida.fire();
+            // Un certificato appena inviato, non ancora controllato dal caposala, si decide subito.
+            tabella.getSelectionModel().select(2);
+            assertFalse(valida.isDisabled());
+            valida.fire();
             return null;
         });
 
-        assertEquals(List.of("valida 1"), servizio.chiamate);
+        assertEquals(List.of("valida 1", "valida 3"), servizio.chiamate);
     }
 
     @Test

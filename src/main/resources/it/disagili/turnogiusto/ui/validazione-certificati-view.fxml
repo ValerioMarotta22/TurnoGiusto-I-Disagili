@@ -14,12 +14,12 @@
 
     <Label text="Certificati medici" styleClass="titolo"/>
     <Label wrapText="true" minHeight="-Infinity"
-           text="Quelli da validare sono in cima. Validando, il dipendente risulta assente nei giorni del certificato."/>
+           text="Quelli da validare sono in cima. Il controllo del caposala è facoltativo: puoi decidere subito. Validando, il dipendente risulta assente nei giorni del certificato."/>
     <Button fx:id="aggiorna" text="Aggiorna elenco" onAction="#onAggiorna"/>
 
     <TableView fx:id="tabella" minHeight="180" VBox.vgrow="ALWAYS">
         <placeholder>
-            <Label text="Nessun certificato da validare. Arrivano qui dopo il controllo del caposala."/>
+            <Label text="Nessun certificato da validare. Arrivano qui appena un dipendente li invia."/>
         </placeholder>
         <columns>
             <TableColumn fx:id="dipendenteColonna" text="Dipendente" prefWidth="130"/>

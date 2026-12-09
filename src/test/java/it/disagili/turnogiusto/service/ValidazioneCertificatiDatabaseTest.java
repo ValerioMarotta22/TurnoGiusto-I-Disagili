@@ -89,7 +89,8 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
     // Criterio 1: documento, periodo, esito del controllo e nota del caposala.
     @Test
     void ilTitolareVedeDocumentoPeriodoControlloENota() throws Exception {
-        int id = certificatoDi(richiesta(StatoCertificato.DA_VALIDARE, "Documento leggibile"));
+        // Il controllo del caposala non cambia lo stato: US23 scrive solo chi ha controllato e la nota.
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, "Documento leggibile"));
         esegui("UPDATE certificato_malattia SET controllato_da = " + giulia + " WHERE id = " + id);
 
         Voce voce = inElenco(id).orElseThrow();
@@ -102,23 +103,38 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
         assertArrayEquals(pdf, validazione.documento(titolare, id).contenutoPdf());
     }
 
+    // Decisione del gruppo: il titolare non aspetta il caposala.
     @Test
-    void alTitolareNonArrivanoICertificatiNonAncoraControllatiORimandatiIndietro() throws Exception {
-        int inviato = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
-        int daCorreggere = certificatoDi(richiesta(StatoCertificato.DA_CORREGGERE, "Illeggibile"));
+    void ilTitolareVedeEDecideSubitoUnCertificatoNonAncoraControllato() throws Exception {
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
 
-        for (int id : new int[]{inviato, daCorreggere}) {
-            assertTrue(inElenco(id).isEmpty());
-            assertThrows(IllegalArgumentException.class, () -> validazione.documento(titolare, id));
-            assertThrows(IllegalStateException.class, () -> validazione.valida(titolare, id));
-        }
+        Voce voce = inElenco(id).orElseThrow();
+        assertNull(voce.controllatoDa());
+        assertNull(voce.notaCaposala());
+        assertArrayEquals(pdf, validazione.documento(titolare, id).contenutoPdf());
+        validazione.valida(titolare, id);
+
+        assertEquals(StatoCertificato.VALIDATO, inElenco(id).orElseThrow().stato());
+        assertFalse(marioDisponibile(lunedi));
+    }
+
+    @Test
+    void ilTitolareRifiutaSubitoUnCertificatoNonAncoraControllato() throws Exception {
+        int richiestaId = richiesta(StatoCertificato.INVIATO, null);
+        int id = certificatoDi(richiestaId);
+
+        validazione.rifiuta(titolare, id, "Documento illeggibile");
+
+        var documento = new RichiestaMalattiaService().dettaglio(dipendente(mario), richiestaId).certificati().getFirst();
+        assertEquals(StatoCertificato.RIFIUTATO, documento.stato());
+        assertEquals("Documento illeggibile", documento.motivoRifiuto());
         assertTrue(marioDisponibile(lunedi));
     }
 
     // Criterio 2: validando, il dipendente non e' disponibile in quei giorni e il generatore ne tiene conto.
     @Test
     void validandoIlDipendenteRisultaAssenteEIlGeneratoreNonLoAssegna() throws Exception {
-        int id = certificatoDi(richiesta(StatoCertificato.DA_VALIDARE, null));
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
         var persona = new DipendenteRepository().trovaTutti(lunedi).stream()
                 .filter(d -> d.getId() == mario).findFirst().orElseThrow();
         var generatore = new GenerazioneTurniService(new FabbisognoRepository() {
@@ -146,7 +162,7 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
     // Criterio 3: rifiuto con motivo, dipendente informato, disponibilita' invariata.
     @Test
     void rifiutandoIlDipendenteLeggeIlMotivoERestaDisponibile() throws Exception {
-        int richiestaId = richiesta(StatoCertificato.DA_VALIDARE, null);
+        int richiestaId = richiesta(StatoCertificato.INVIATO, null);
         int id = certificatoDi(richiestaId);
 
         validazione.rifiuta(titolare, id, "  Manca il timbro del medico  ");
@@ -161,18 +177,18 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
 
     @Test
     void senzaMotivoNonSiRifiuta() throws Exception {
-        int id = certificatoDi(richiesta(StatoCertificato.DA_VALIDARE, null));
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
 
         assertThrows(IllegalArgumentException.class, () -> validazione.rifiuta(titolare, id, "   "));
         assertThrows(IllegalArgumentException.class, () -> validazione.rifiuta(titolare, id, "a".repeat(2001)));
 
-        assertEquals(StatoCertificato.DA_VALIDARE, inElenco(id).orElseThrow().stato());
+        assertEquals(StatoCertificato.INVIATO, inElenco(id).orElseThrow().stato());
     }
 
     // Criterio 4: solo il titolare. Il caposala e' un dipendente: non puo'.
     @Test
     void ilCaposalaNonPuoValidareNeRifiutare() throws Exception {
-        int id = certificatoDi(richiesta(StatoCertificato.DA_VALIDARE, null));
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
         Utente caposala = dipendente(giulia);
 
         assertThrows(SecurityException.class, () -> validazione.elenco(caposala));
@@ -180,13 +196,13 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
         assertThrows(SecurityException.class, () -> validazione.valida(caposala, id));
         assertThrows(SecurityException.class, () -> validazione.rifiuta(caposala, id, "No"));
 
-        assertEquals(StatoCertificato.DA_VALIDARE, inElenco(id).orElseThrow().stato());
+        assertEquals(StatoCertificato.INVIATO, inElenco(id).orElseThrow().stato());
         assertTrue(marioDisponibile(lunedi));
     }
 
     @Test
     void unCertificatoGiaValutatoNonSiRivaluta() throws Exception {
-        int id = certificatoDi(richiesta(StatoCertificato.DA_VALIDARE, null));
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
         validazione.valida(titolare, id);
 
         assertThrows(IllegalStateException.class, () -> validazione.valida(titolare, id));
@@ -195,7 +211,7 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
 
     @Test
     void seLAssenzaNonSiSalvaIlCertificatoRestaDaValidare() throws Exception {
-        int id = certificatoDi(richiesta(StatoCertificato.DA_VALIDARE, null));
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
         var guasto = new ValidazioneCertificatiService(Database::getConnection,
                 new ValidazioneCertificatiRepository(), new AssenzaService(new AssenzaRepository() {
                     @Override public void inserisci(Connection c, Assenza a) throws SQLException {
@@ -206,7 +222,7 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
 
         assertThrows(SQLException.class, () -> guasto.valida(titolare, id));
 
-        assertEquals(StatoCertificato.DA_VALIDARE, inElenco(id).orElseThrow().stato());
+        assertEquals(StatoCertificato.INVIATO, inElenco(id).orElseThrow().stato());
         assertTrue(marioDisponibile(lunedi));
     }
 }

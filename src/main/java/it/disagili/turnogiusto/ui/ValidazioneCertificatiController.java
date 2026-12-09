@@ -56,7 +56,8 @@ public class ValidazioneCertificatiController {
         colonna(controlloColonna, v -> v.controllatoDa() == null
                 ? "Nessun controllo del caposala" : "Controllato da " + v.controllatoDa());
         colonna(notaColonna, v -> v.notaCaposala() == null ? "" : v.notaCaposala());
-        colonna(statoColonna, v -> StatoCertificatoTesto.di(v.stato()));
+        // Per il titolare un certificato inviato e' un certificato da validare: aspetta la sua decisione.
+        colonna(statoColonna, v -> v.stato() == StatoCertificato.INVIATO ? "Da validare" : StatoCertificatoTesto.di(v.stato()));
         tabella.getSelectionModel().selectedItemProperty().addListener((o, prima, scelta) -> {
             motivo.setText(scelta == null || scelta.motivoRifiuto() == null ? "" : scelta.motivoRifiuto());
             aggiornaPulsanti();
@@ -76,7 +77,7 @@ public class ValidazioneCertificatiController {
 
     private void aggiornaPulsanti() {
         Voce scelta = tabella.getSelectionModel().getSelectedItem();
-        boolean daValidare = scelta != null && scelta.stato() == StatoCertificato.DA_VALIDARE;
+        boolean daValidare = scelta != null && scelta.stato() == StatoCertificato.INVIATO;
         scarica.setDisable(scelta == null);
         valida.setDisable(!daValidare);
         rifiuta.setDisable(!daValidare);

@@ -11,8 +11,6 @@ final class StatoCertificatoTesto {
         if (stato == null) return "—";
         return switch (stato) {
             case INVIATO -> "Inviato";
-            case DA_CORREGGERE -> "Da correggere";
-            case DA_VALIDARE -> "Da validare";
             case VALIDATO -> "Validato";
             case RIFIUTATO -> "Rifiutato";
         };

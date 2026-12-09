@@ -55,5 +55,7 @@ crea_se_manca certificato_malattia migrations/09_richieste_malattia.sql
 sql < migrations/10_stato_certificato.sql
 # US15: chi ha controllato ed esito del titolare. Si puo rieseguire.
 sql < migrations/11_valutazione_certificato.sql
+# Stati del certificato ridotti a INVIATO, VALIDATO, RIFIUTATO. Si puo rieseguire.
+sql < migrations/12_stati_certificato_semplificati.sql
 echo 'Schema aggiornato. Nessun seed o aggiornamento dei dati eseguito.'
 sql -e 'SHOW TABLES'

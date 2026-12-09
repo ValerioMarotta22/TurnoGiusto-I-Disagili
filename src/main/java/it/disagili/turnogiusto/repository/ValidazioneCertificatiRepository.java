@@ -14,8 +14,8 @@ import java.util.Optional;
 
 /**
  * US15: letture del titolare sui certificati e salvataggio dell'esito.
- * Al titolare arrivano solo i certificati DA_VALIDARE e quelli gia' valutati: quelli appena inviati
- * o rimandati al dipendente non si leggono da qui.
+ * Il titolare vede tutti i certificati, dal momento dell'invio: non aspetta il controllo del caposala,
+ * che e' una nota in piu'. Quelli INVIATO aspettano la sua decisione.
  */
 public class ValidazioneCertificatiRepository {
 
@@ -27,8 +27,6 @@ public class ValidazioneCertificatiRepository {
 
     public record Documento(String nomeFile, byte[] contenutoPdf) {
     }
-
-    private static final String VISIBILI = "c.stato IN ('DA_VALIDARE', 'VALIDATO', 'RIFIUTATO')";
 
     private static final String LETTURA = """
             SELECT c.id, r.dipendente_id, CONCAT(d.nome, ' ', d.cognome) AS nome_dipendente, r.titolo,
@@ -50,10 +48,9 @@ public class ValidazioneCertificatiRepository {
         this.connessioni = Objects.requireNonNull(connessioni);
     }
 
-    /** Prima quelli da validare, poi i gia' valutati, dal piu' recente. */
+    /** Prima quelli in attesa di decisione, poi i gia' valutati, dal piu' recente. */
     public List<Voce> trovaPerIlTitolare() throws SQLException {
-        String sql = LETTURA + " WHERE " + VISIBILI
-                + " ORDER BY (c.stato = 'DA_VALIDARE') DESC, c.data_invio DESC, c.id DESC";
+        String sql = LETTURA + " ORDER BY (c.stato = 'INVIATO') DESC, c.data_invio DESC, c.id DESC";
         try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement(sql);
              ResultSet r = s.executeQuery()) {
             List<Voce> risultato = new ArrayList<>();
@@ -63,7 +60,7 @@ public class ValidazioneCertificatiRepository {
     }
 
     public Optional<Documento> trovaDocumento(int certificatoId) throws SQLException {
-        String sql = "SELECT c.nome_file, c.contenuto_pdf FROM certificato_malattia c WHERE c.id = ? AND " + VISIBILI;
+        String sql = "SELECT c.nome_file, c.contenuto_pdf FROM certificato_malattia c WHERE c.id = ?";
         try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement(sql)) {
             s.setInt(1, certificatoId);
             try (ResultSet r = s.executeQuery()) {
@@ -89,13 +86,13 @@ public class ValidazioneCertificatiRepository {
         try (PreparedStatement s = c.prepareStatement("""
                 UPDATE certificato_malattia
                 SET stato = ?, motivo_rifiuto = ?, valutato_il = CURRENT_TIMESTAMP(6), valutato_da = ?
-                WHERE id = ? AND stato = 'DA_VALIDARE'
+                WHERE id = ? AND stato = 'INVIATO'
                 """)) {
             s.setString(1, esito.name());
             s.setString(2, motivoRifiuto);
             s.setInt(3, titolareId);
             s.setInt(4, certificatoId);
-            if (s.executeUpdate() != 1) throw new SQLException("Il certificato non è più da validare.");
+            if (s.executeUpdate() != 1) throw new SQLException("Il certificato ha già una decisione.");
         }
     }
 

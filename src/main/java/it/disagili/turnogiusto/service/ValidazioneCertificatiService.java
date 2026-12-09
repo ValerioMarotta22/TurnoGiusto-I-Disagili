@@ -18,7 +18,8 @@ import java.util.Objects;
 
 /**
  * US15: il titolare valida o rifiuta i certificati medici. Ha lui la responsabilita' dei contratti:
- * il caposala controlla (US23) ma non puo' validare.
+ * puo' decidere appena il certificato e' inviato, senza aspettare il caposala. Il caposala controlla
+ * e lascia una nota (US23), che il titolare legge se c'e', ma non puo' validare.
  * Validando, i giorni del certificato diventano un'assenza per malattia: esito e assenza si salvano
  * insieme, oppure nessuno dei due.
  */
@@ -77,8 +78,8 @@ public class ValidazioneCertificatiService {
             try {
                 Voce voce = certificati.blocca(c, certificatoId)
                         .orElseThrow(() -> new IllegalArgumentException("Certificato non trovato."));
-                if (voce.stato() != StatoCertificato.DA_VALIDARE) {
-                    throw new IllegalStateException("Il certificato non è da validare. Aggiorna l'elenco.");
+                if (voce.stato() != StatoCertificato.INVIATO) {
+                    throw new IllegalStateException("Il certificato ha già una decisione. Aggiorna l'elenco.");
                 }
                 certificati.aggiornaEsito(c, certificatoId, esito, motivo, utente.id());
                 if (esito == StatoCertificato.VALIDATO) {

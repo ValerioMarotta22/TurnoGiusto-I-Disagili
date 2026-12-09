@@ -54,7 +54,7 @@ class RichiestaMalattiaRepositoryTest {
                                     return JdbcSimulato.proxy(ResultSet.class, (r, metodoRiga, colonne) -> switch (metodoRiga.getName()) {
                                         case "next" -> riga[0]++ == 0 && !(richiesta && caso.equals("altrui"));
                                         case "getString" -> richiesta ? "Malattia" : switch ((String) colonne[0]) {
-                                            case "stato" -> "DA_CORREGGERE";
+                                            case "stato" -> "RIFIUTATO";
                                             case "nota_caposala" -> "Documento illeggibile";
                                             case "motivo_rifiuto" -> null;
                                             default -> "vecchio.pdf";
@@ -75,7 +75,7 @@ class RichiestaMalattiaRepositoryTest {
                     42, 5, richiesta().certificati().getFirst(), INVIO, corrente -> {
                         eventi.add("verifica");
                         assertEquals("vecchio.pdf", corrente.certificati().getFirst().nomeFile());
-                        assertEquals(it.disagili.turnogiusto.model.StatoCertificato.DA_CORREGGERE,
+                        assertEquals(it.disagili.turnogiusto.model.StatoCertificato.RIFIUTATO,
                                 corrente.certificati().getFirst().stato());
                         assertEquals("Documento illeggibile", corrente.certificati().getFirst().notaCaposala());
                         if (caso.equals("nonValida")) throw new IllegalArgumentException("termine scaduto");

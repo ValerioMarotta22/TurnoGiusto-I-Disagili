@@ -249,20 +249,27 @@ Non usare `docker compose down -v` per aggiornare dati da conservare.
   **dopo l'intera analisi di copertura**, incluso `piano = analisi.piano()`.
   Applicarle prima perderebbe gli incarichi sul piano ricostruito da Edoardo.
 - Ogni `CertificatoMalattia` conserva il proprio `stato` e `notaCaposala`.
-  Gli stati condivisi sono `INVIATO`, `DA_CORREGGERE`, `DA_VALIDARE`, `VALIDATO`,
-  `RIFIUTATO`; la nota e facoltativa, massimo 2000 caratteri.
+  Gli stati sono tre: `INVIATO`, `VALIDATO`, `RIFIUTATO` (la migrazione 12 ha tolto
+  `DA_CORREGGERE` e `DA_VALIDARE`); la nota e facoltativa, massimo 2000 caratteri.
 - Invio iniziale e proroga personale creano documenti `INVIATO` senza nota:
   il dipendente non puo attribuirsi una validazione o la nota del caposala.
-- Questa modifica prepara dati e persistenza. Le transizioni US23/US15,
-  l'inoltro diretto `DA_VALIDARE` in assenza di caposala, autore/data del controllo
-  e la visualizzazione degli stati nella lista restano da integrare.
+- Questa modifica prepara dati e persistenza. Il controllo del caposala (US23: autore del controllo
+  e nota) resta da integrare; la validazione del titolare e la visualizzazione degli stati
+  nella lista sono nella sezione US15 qui sotto.
 
 ## US15: validazione dei certificati medici
 
 Menu **Certificati medici** (solo titolare). La migrazione `11_valutazione_certificato.sql` aggiunge
-`controllato_da`, `motivo_rifiuto`, `valutato_il` e `valutato_da`: la applica `db/aggiorna-schema.ps1`.
+`controllato_da`, `motivo_rifiuto`, `valutato_il` e `valutato_da`; la `12_stati_certificato_semplificati.sql`
+riduce gli stati a tre e riporta a `INVIATO` i certificati che erano `DA_VALIDARE` o `DA_CORREGGERE`
+(nota e controllo restano). Le applica `db/aggiorna-schema.ps1`.
 
-- Al titolare arrivano i certificati `DA_VALIDARE`. US23 li porta in quello stato e scrive in
-  `controllato_da` l'ID del caposala (NULL se non c'e' un caposala).
+- Il titolare vede i certificati dal momento dell'invio (`INVIATO`) e puo decidere subito: non aspetta
+  il caposala. Il controllo del caposala e una nota in piu, non un passaggio obbligato
+  (decisione del gruppo, dicembre).
+- US23 deve solo scrivere `controllato_da` (ID del caposala) e `nota_caposala` sul certificato, **senza
+  cambiare lo stato**: il titolare li legge accanto al documento. Il caposala non controlla piu un
+  certificato con una decisione (`VALIDATO` o `RIFIUTATO`). Un documento sbagliato lo rifiuta il titolare,
+  con un motivo.
 - Validando, il certificato diventa `VALIDATO` e i suoi giorni entrano nella tabella `assenza` (`MALATTIA`).
 - Rifiutando serve un motivo, che il dipendente legge nelle sue richieste.
