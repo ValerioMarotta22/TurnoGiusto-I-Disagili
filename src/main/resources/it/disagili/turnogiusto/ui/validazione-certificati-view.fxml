@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!-- US15: il titolare valida o rifiuta i certificati medici. -->
+<VBox spacing="12" stylesheets="@disponibilita.css" styleClass="pagina"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="it.disagili.turnogiusto.ui.ValidazioneCertificatiController">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <Label text="Certificati medici" styleClass="titolo"/>
+    <Label wrapText="true" minHeight="-Infinity"
+           text="Quelli da validare sono in cima. Il controllo del caposala è facoltativo: puoi decidere subito. Validando, il dipendente risulta assente nei giorni del certificato."/>
+    <Button fx:id="aggiorna" text="Aggiorna elenco" onAction="#onAggiorna"/>
+
+    <TableView fx:id="tabella" minHeight="180" VBox.vgrow="ALWAYS">
+        <placeholder>
+            <Label text="Nessun certificato da validare. Arrivano qui appena un dipendente li invia."/>
+        </placeholder>
+        <columns>
+            <TableColumn fx:id="dipendenteColonna" text="Dipendente" prefWidth="130"/>
+            <TableColumn fx:id="dalColonna" text="Dal" prefWidth="90"/>
+            <TableColumn fx:id="alColonna" text="Al" prefWidth="90"/>
+            <TableColumn fx:id="documentoColonna" text="Documento" prefWidth="140"/>
+            <TableColumn fx:id="controlloColonna" text="Controllo del caposala" prefWidth="200"/>
+            <TableColumn fx:id="notaColonna" text="Nota del caposala" prefWidth="200"/>
+            <TableColumn fx:id="statoColonna" text="Stato" prefWidth="100"/>
+        </columns>
+    </TableView>
+
+    <Label text="Commenti del caposala"/>
+    <TextArea fx:id="commenti" prefRowCount="3" wrapText="true" editable="false"
+              promptText="Nessun commento del caposala per il certificato selezionato"
+              accessibleText="Commenti del caposala"/>
+    <TextArea fx:id="motivo" prefRowCount="2" wrapText="true"
+              promptText="Motivo del rifiuto (obbligatorio per rifiutare)" accessibleText="Motivo del rifiuto"/>
+    <HBox spacing="10">
+        <Button fx:id="scarica" text="Salva copia del documento" onAction="#onScarica"/>
+        <Button fx:id="valida" text="Valida" onAction="#onValida" styleClass="principale"/>
+        <Button fx:id="rifiuta" text="Rifiuta" onAction="#onRifiuta"/>
+    </HBox>
+    <Label fx:id="messaggio" wrapText="true" styleClass="stato" minHeight="-Infinity"/>
+</VBox>

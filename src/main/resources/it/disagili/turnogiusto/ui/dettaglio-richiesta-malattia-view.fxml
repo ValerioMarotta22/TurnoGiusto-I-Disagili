@@ -3,16 +3,18 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.DettaglioRichiestaMalattiaController"
-      spacing="16" prefWidth="760" prefHeight="440">
+      spacing="16" prefWidth="900" prefHeight="440">
     <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
     <Button fx:id="indietro" text="← Indietro" onAction="#onIndietro" cancelButton="true"/>
     <Label fx:id="titolo" text="Dettaglio richiesta" style="-fx-font-size: 24px; -fx-font-weight: bold;" wrapText="true"/>
     <Label text="Certificato iniziale e proroghe — documenti in sola lettura"/>
     <TableView fx:id="documenti" editable="false" fixedCellSize="44" style="-fx-font-size: 15px;" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn fx:id="inizio" text="Data di inizio" prefWidth="160"/>
-            <TableColumn fx:id="fine" text="Data di fine" prefWidth="160"/>
-            <TableColumn fx:id="nome" text="Documento" prefWidth="360"/>
+            <TableColumn fx:id="inizio" text="Data di inizio" prefWidth="120"/>
+            <TableColumn fx:id="fine" text="Data di fine" prefWidth="120"/>
+            <TableColumn fx:id="nome" text="Documento" prefWidth="190"/>
+            <TableColumn fx:id="stato" text="Stato" prefWidth="120"/>
+            <TableColumn fx:id="nota" text="Motivo o nota" prefWidth="290"/>
         </columns>
     </TableView>
     <Label fx:id="messaggio" wrapText="true"/>

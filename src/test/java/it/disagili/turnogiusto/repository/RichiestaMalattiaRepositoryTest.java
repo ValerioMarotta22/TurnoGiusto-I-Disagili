@@ -43,6 +43,9 @@ class RichiestaMalattiaRepositoryTest {
                                 case "executeUpdate":
                                     assertTrue(inserimento);
                                     assertEquals(42, parametri.get(1));
+                                    if (sql.contains("INSERT INTO certificato_servizio")) {
+                                        eventi.add("collega"); return 0;
+                                    }
                                     eventi.add("inserisci");
                                     if (caso.equals("errorePdf")) throw new SQLException("errore PDF");
                                     return 1;
@@ -54,8 +57,9 @@ class RichiestaMalattiaRepositoryTest {
                                     return JdbcSimulato.proxy(ResultSet.class, (r, metodoRiga, colonne) -> switch (metodoRiga.getName()) {
                                         case "next" -> riga[0]++ == 0 && !(richiesta && caso.equals("altrui"));
                                         case "getString" -> richiesta ? "Malattia" : switch ((String) colonne[0]) {
-                                            case "stato" -> "DA_CORREGGERE";
+                                            case "stato" -> "RIFIUTATO";
                                             case "nota_caposala" -> "Documento illeggibile";
+                                            case "motivo_rifiuto" -> null;
                                             default -> "vecchio.pdf";
                                         };
                                         case "getObject" -> INVIO.toLocalDate();
@@ -74,14 +78,14 @@ class RichiestaMalattiaRepositoryTest {
                     42, 5, richiesta().certificati().getFirst(), INVIO, corrente -> {
                         eventi.add("verifica");
                         assertEquals("vecchio.pdf", corrente.certificati().getFirst().nomeFile());
-                        assertEquals(it.disagili.turnogiusto.model.StatoCertificato.DA_CORREGGERE,
+                        assertEquals(it.disagili.turnogiusto.model.StatoCertificato.RIFIUTATO,
                                 corrente.certificati().getFirst().stato());
                         assertEquals("Documento illeggibile", corrente.certificati().getFirst().notaCaposala());
                         if (caso.equals("nonValida")) throw new IllegalArgumentException("termine scaduto");
                     });
             if (caso.equals("ok")) {
                 assertDoesNotThrow(operazione);
-                assertEquals(List.of("blocca", "leggiDocumenti", "verifica", "inserisci", "commit", "close"), eventi);
+                assertEquals(List.of("blocca", "leggiDocumenti", "verifica", "inserisci", "collega", "commit", "close"), eventi);
             } else {
                 assertThrows(Exception.class, operazione);
                 assertFalse(eventi.contains("commit"));
@@ -100,7 +104,7 @@ class RichiestaMalattiaRepositoryTest {
         var risultati = JdbcSimulato.proxy(ResultSet.class, (o, m, a) -> switch (m.getName()) {
             case "next" -> ++posizione[0] < 2;
             case "getInt" -> 42 - posizione[0];
-            case "getString" -> "Richiesta " + posizione[0];
+            case "getString" -> "stato".equals(a[0]) ? "INVIATO" : "Richiesta " + posizione[0];
             case "getObject" -> INVIO.minusDays(posizione[0]);
             case "close" -> { chiusure.add("risultati"); yield null; }
             default -> throw new AssertionError(m.getName());
@@ -124,8 +128,9 @@ class RichiestaMalattiaRepositoryTest {
         });
         var elenco = new RichiestaMalattiaRepository(() -> connessione).trovaPerDipendente(5);
         assertEquals(Map.of(1, 5), parametri);
-        assertEquals(List.of(new RichiestaMalattiaRepository.Riepilogo(42, "Richiesta 0", INVIO),
-                new RichiestaMalattiaRepository.Riepilogo(41, "Richiesta 1", INVIO.minusDays(1))), elenco);
+        var inviato = it.disagili.turnogiusto.model.StatoCertificato.INVIATO;
+        assertEquals(List.of(new RichiestaMalattiaRepository.Riepilogo(42, "Richiesta 0", INVIO, inviato),
+                new RichiestaMalattiaRepository.Riepilogo(41, "Richiesta 1", INVIO.minusDays(1), inviato)), elenco);
         assertEquals(List.of("risultati", "statement", "connessione"), chiusure);
     }
 
@@ -139,7 +144,7 @@ class RichiestaMalattiaRepositoryTest {
         var db = new JdbcSimulato();
         var richiesta = richiesta();
         assertEquals(42, new RichiestaMalattiaRepository(db::apri).salvaNuova(richiesta, INVIO));
-        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "commit", "chiudi"), db.eventi);
+        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "collega", "commit", "chiudi"), db.eventi);
         assertEquals(Map.of(1, 5, 2, "Malattia", 3, INVIO), db.parametriRichiesta);
         var documento = richiesta.certificati().getFirst();
         assertEquals(42, db.parametriDocumento.get(1));
@@ -150,7 +155,7 @@ class RichiestaMalattiaRepositoryTest {
         assertEquals(INVIO, db.parametriDocumento.get(6));
         assertEquals("INVIATO", db.parametriDocumento.get(7));
         assertNull(db.parametriDocumento.get(8));
-        assertEquals(2, db.statementChiusi);
+        assertEquals(3, db.statementChiusi);
         assertTrue(db.risultatiChiusi);
     }
 
@@ -163,6 +168,15 @@ class RichiestaMalattiaRepositoryTest {
         assertSame(db.erroreDocumento, errore);
         assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "rollback", "chiudi"), db.eventi);
         assertEquals(2, db.statementChiusi);
+    }
+
+    @Test
+    void erroreSulCollegamentoAnnullaAncheRichiestaEPdf() {
+        var db = new JdbcSimulato();
+        db.erroreCollegamento = new SQLException("collegamento non salvato");
+        assertSame(db.erroreCollegamento, assertThrows(SQLException.class,
+                () -> new RichiestaMalattiaRepository(db::apri).salvaNuova(richiesta(), INVIO)));
+        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "collega", "rollback", "chiudi"), db.eventi);
     }
 
     @Test
@@ -203,7 +217,7 @@ class RichiestaMalattiaRepositoryTest {
         db.erroreCommit = new SQLException("commit fallito");
         assertSame(db.erroreCommit, assertThrows(SQLException.class,
                 () -> new RichiestaMalattiaRepository(db::apri).salvaNuova(richiesta(), INVIO)));
-        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "commit", "rollback", "chiudi"), db.eventi);
+        assertEquals(List.of("apri", "auto:false", "richiesta", "certificato", "collega", "commit", "rollback", "chiudi"), db.eventi);
     }
 
     @Test
@@ -223,7 +237,7 @@ class RichiestaMalattiaRepositoryTest {
         final List<String> eventi = new ArrayList<>();
         final Map<Integer, Object> parametriRichiesta = new HashMap<>();
         final Map<Integer, Object> parametriDocumento = new HashMap<>();
-        SQLException erroreDocumento, erroreRollback, erroreCommit;
+        SQLException erroreDocumento, erroreRollback, erroreCommit, erroreCollegamento;
         boolean chiavePresente = true, risultatiChiusi;
         int righeDocumento = 1, statementChiusi;
 
@@ -234,6 +248,18 @@ class RichiestaMalattiaRepositoryTest {
                     case "setAutoCommit": eventi.add("auto:" + args[0]); return null;
                     case "prepareStatement":
                         String sql = (String) args[0];
+                        if (sql.contains("INSERT INTO certificato_servizio")) {
+                            return proxy(PreparedStatement.class, (o, m, a) -> switch (m.getName()) {
+                                case "setInt" -> { assertEquals(42, a[1]); yield null; }
+                                case "executeUpdate" -> {
+                                    eventi.add("collega");
+                                    if (erroreCollegamento != null) throw erroreCollegamento;
+                                    yield 0;
+                                }
+                                case "close" -> { statementChiusi++; yield null; }
+                                default -> throw new AssertionError(m.getName());
+                            });
+                        }
                         if (sql.contains("INSERT INTO richiesta_malattia")) {
                             assertEquals(Statement.RETURN_GENERATED_KEYS, args[1]);
                             return statement(true);

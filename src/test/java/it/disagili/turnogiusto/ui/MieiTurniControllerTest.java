@@ -36,6 +36,107 @@ class MieiTurniControllerTest {
     private static final Utente TITOLARE = new Utente(1, "titolare", TipoUtente.TITOLARE, null, "Titolare", false);
 
     @Test
+    void codiciDiServiziDiversiRestanoNelleRigheGiusteEUnaRispostaVecchiaVieneIgnorata() throws Exception {
+        var sabato = cenaDelSabato();
+        var inizioDomenica = INIZIO.plusDays(1);
+        var domenica = new Turno(Servizio.CENA,Ruolo.CAMERIERE,inizioDomenica,inizioDomenica.plusHours(6),1,
+                List.of(new AssegnazioneTurno(5,inizioDomenica,inizioDomenica.plusHours(6))));
+        var turni = new ServiceFinto();
+        turni.risposta = new MieiTurniService.Settimana(true,List.of(sabato,domenica),Duration.ofHours(12),List.of(
+                new MieiTurniService.CaposalaServizio(INIZIO.toLocalDate(),Servizio.CENA,5,"Anna",true),
+                new MieiTurniService.CaposalaServizio(inizioDomenica.toLocalDate(),Servizio.CENA,5,"Anna",true)));
+        var lavori = new java.util.ArrayList<Runnable>();
+        var gestione = new it.disagili.turnogiusto.service.GestioneCaposalaService() {
+            @Override public it.disagili.turnogiusto.model.AccessoServizioCaposala ottieniCodice(
+                    Utente u, LocalDate giorno, Servizio s) {
+                return new it.disagili.turnogiusto.model.AccessoServizioCaposala(
+                        String.format("%032d",giorno.getDayOfMonth()),5,giorno,s);
+            }
+        };
+        var controller = new MieiTurniController(turni,ANNA,gestione,lavori::add);
+        Parent radice = suJavaFx(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/ui/miei-turni-view.fxml"));
+            loader.setControllerFactory(t -> controller);
+            Parent root = loader.load(); new javafx.scene.Scene(root,1150,700);
+            root.applyCss(); root.layout(); return root;
+        });
+        for (var turno : List.of(sabato,domenica)) {
+            suJavaFx(() -> { controller.mostraCodice(turno); return null; });
+            lavori.removeFirst().run(); suJavaFx(() -> null);
+        }
+        suJavaFx(() -> {
+            radice.layout();
+            for (var nodo : radice.lookupAll(".table-row-cell")) {
+                var riga = (javafx.scene.control.TableRow<?>)nodo;
+                if (!(riga.getItem() instanceof Turno turno)) continue;
+                var campo = (javafx.scene.control.TextField)riga.lookup(".codice-servizio-riga");
+                String atteso = String.format("%032d",turno.inizio().getDayOfMonth());
+                assertEquals(atteso,campo.getText());
+                ((Button)riga.lookup(".copia-codice-riga")).fire();
+                assertEquals(atteso,javafx.scene.input.Clipboard.getSystemClipboard().getString());
+            }
+            assertEquals(2,radice.lookupAll(".codice-servizio-riga").size());
+            // Una lettura avviata prima di aggiornare la settimana non deve rimettere vecchi codici.
+            controller.mostraCodice(sabato);
+            ((Button)radice.lookup("#mostra")).fire();
+            return null;
+        });
+        lavori.removeFirst().run(); suJavaFx(() -> null);
+        suJavaFx(() -> {
+            radice.layout();
+            assertTrue(radice.lookupAll(".codice-servizio-riga").isEmpty());
+            return null;
+        });
+    }
+
+    @Test
+    void codicePersonaleSiMostraSoloDopoIlSalvataggioESiPuoCopiare() throws Exception {
+        var turni = new ServiceFinto();
+        turni.risposta = new MieiTurniService.Settimana(true, List.of(cenaDelSabato()), Duration.ofHours(6),
+                List.of(new MieiTurniService.CaposalaServizio(INIZIO.toLocalDate(), Servizio.CENA, 5, "Anna", true)));
+        var lavori = new java.util.ArrayList<Runnable>();
+        boolean[] errore = {false};
+        var gestione = new it.disagili.turnogiusto.service.GestioneCaposalaService() {
+            @Override public it.disagili.turnogiusto.model.AccessoServizioCaposala ottieniCodice(
+                    Utente utente, LocalDate giorno, Servizio servizio) throws SQLException {
+                assertEquals(ANNA, utente);
+                assertEquals(INIZIO.toLocalDate(), giorno);
+                assertEquals(Servizio.CENA, servizio);
+                if (errore[0]) throw new IllegalArgumentException("Servizio terminato");
+                return new it.disagili.turnogiusto.model.AccessoServizioCaposala("ABC123", 5, giorno, servizio);
+            }
+        };
+        var controller = new MieiTurniController(turni, ANNA, gestione, lavori::add);
+        var radice = suJavaFx(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/ui/miei-turni-view.fxml"));
+            loader.setControllerFactory(tipo -> controller);
+            Parent vista = loader.load();
+            new javafx.scene.Scene(vista, 1150, 700);
+            vista.applyCss(); vista.layout();
+            return vista;
+        });
+        suJavaFx(() -> { controller.mostraCodice(cenaDelSabato()); controller.mostraCodice(cenaDelSabato()); return null; });
+        assertEquals(1, lavori.size());
+        lavori.removeFirst().run(); suJavaFx(() -> null);
+        suJavaFx(() -> {
+            radice.layout();
+            assertNull(radice.lookup("#codiceCaposala")); // La vecchia barra comune e stata rimossa.
+            assertEquals("ABC123", ((javafx.scene.control.TextField) radice.lookup(".codice-servizio-riga")).getText());
+            ((Button) radice.lookup(".copia-codice-riga")).fire();
+            assertEquals("ABC123", javafx.scene.input.Clipboard.getSystemClipboard().getString());
+            ((Button) radice.lookup("#mostra")).fire();
+            radice.layout();
+            assertNull(radice.lookup(".codice-servizio-riga"));
+            return null;
+        });
+        errore[0] = true;
+        suJavaFx(() -> { controller.mostraCodice(cenaDelSabato()); return null; });
+        lavori.removeFirst().run(); suJavaFx(() -> null);
+        assertTrue(testo(radice, "messaggio").contains("terminato"));
+        assertTrue(suJavaFx(() -> { radice.layout(); return radice.lookup(".copia-codice-riga") == null; }));
+    }
+
+    @Test
     void mostraIlProprioIncaricoIlNomeDelCollegaELaRimozione() throws Exception {
         ServiceFinto service = new ServiceFinto();
         var giorno = INIZIO.toLocalDate();

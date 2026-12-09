@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<!-- Lo stato US15 non viene mostrato. Il caposala puo solo consultare e commentare. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="it.disagili.turnogiusto.ui.ControlloCertificatoController"
+      stylesheets="@commenti-certificato.css" styleClass="pagina-commenti"
+      spacing="14" prefWidth="800" prefHeight="700">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <VBox spacing="8" styleClass="scheda">
+    <Label text="DOCUMENTAZIONE DEL SERVIZIO" styleClass="occhiello"/>
+    <Label fx:id="titolo" styleClass="titolo" wrapText="true"/>
+    <Label fx:id="periodo" styleClass="secondario"/>
+    <HBox spacing="12">
+        <Button fx:id="scarica" text="Salva copia PDF" onAction="#onScarica"/>
+        <Button fx:id="aggiorna" text="Aggiorna" onAction="#onAggiorna"/>
+    </HBox>
+    </VBox>
+    <Label text="Commenti dei caposala" styleClass="sottotitolo"/>
+    <ListView fx:id="commenti" VBox.vgrow="ALWAYS" prefHeight="240"/>
+    <VBox spacing="8" styleClass="scheda">
+    <Label text="Aggiungi una nota" styleClass="sottotitolo"/>
+    <Label text="Facoltativa · Visibile ai caposala dei servizi interessati" styleClass="secondario" wrapText="true"/>
+    <TextArea fx:id="nuovoCommento" prefRowCount="3" wrapText="true"
+              promptText="Scrivi qui il tuo commento…"/>
+    <Label text="Massimo 2000 caratteri. Una volta inviato, il commento non è modificabile." styleClass="secondario" wrapText="true"/>
+    </VBox>
+    <Label fx:id="messaggio" wrapText="true" styleClass="messaggio" maxWidth="Infinity"/>
+    <HBox spacing="12" alignment="CENTER_RIGHT">
+        <Button fx:id="indietro" text="Indietro" onAction="#onIndietro"/>
+        <Button fx:id="invia" text="Invia commento" onAction="#onInvia" styleClass="principale"/>
+    </HBox>
+</VBox>

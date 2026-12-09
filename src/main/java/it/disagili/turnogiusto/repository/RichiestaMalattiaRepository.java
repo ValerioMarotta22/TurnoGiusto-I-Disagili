@@ -39,7 +39,7 @@ public class RichiestaMalattiaRepository {
         }
         var certificati = new java.util.ArrayList<CertificatoMalattia>();
         try (var statement = connessione.prepareStatement("""
-                SELECT data_inizio, data_fine, nome_file, contenuto_pdf, stato, nota_caposala
+                SELECT data_inizio, data_fine, nome_file, contenuto_pdf, stato, nota_caposala, motivo_rifiuto
                 FROM certificato_malattia WHERE richiesta_id = ? ORDER BY data_invio, id
                 """)) {
             statement.setInt(1, id);
@@ -49,7 +49,7 @@ public class RichiestaMalattiaRepository {
                         righe.getObject("data_fine", java.time.LocalDate.class),
                         righe.getString("nome_file"), righe.getBytes("contenuto_pdf"),
                         it.disagili.turnogiusto.model.StatoCertificato.valueOf(righe.getString("stato")),
-                        righe.getString("nota_caposala")));
+                        righe.getString("nota_caposala"), righe.getString("motivo_rifiuto")));
             }
         }
         if (certificati.isEmpty()) throw new SQLException("Richiesta senza certificati.");
@@ -79,13 +79,20 @@ public class RichiestaMalattiaRepository {
     }
 
     /** Dati leggeri per lo storico: i PDF vengono esclusi dalla lettura dell'elenco. */
-    public record Riepilogo(int id, String titolo, LocalDateTime dataInvio) { }
+    public record Riepilogo(int id, String titolo, LocalDateTime dataInvio,
+                            it.disagili.turnogiusto.model.StatoCertificato stato) {
+        public Riepilogo(int id, String titolo, LocalDateTime dataInvio) {
+            this(id, titolo, dataInvio, null);
+        }
+    }
 
     /** Una riga per richiesta, dalla piu recente; filtro sul proprietario nel database. */
     public java.util.List<Riepilogo> trovaPerDipendente(int dipendenteId) throws SQLException {
         if (dipendenteId <= 0) throw new IllegalArgumentException("Dipendente non valido.");
         String sql = """
-                SELECT id, titolo, data_invio
+                SELECT id, titolo, data_invio,
+                       (SELECT c.stato FROM certificato_malattia c WHERE c.richiesta_id = richiesta_malattia.id
+                        ORDER BY c.data_invio DESC, c.id DESC LIMIT 1) AS stato
                 FROM richiesta_malattia
                 WHERE dipendente_id = ?
                 ORDER BY data_invio DESC, id DESC
@@ -97,7 +104,8 @@ public class RichiestaMalattiaRepository {
             try (var risultati = statement.executeQuery()) {
                 while (risultati.next()) {
                     elenco.add(new Riepilogo(risultati.getInt("id"), risultati.getString("titolo"),
-                            risultati.getObject("data_invio", LocalDateTime.class)));
+                            risultati.getObject("data_invio", LocalDateTime.class),
+                            it.disagili.turnogiusto.model.StatoCertificato.valueOf(risultati.getString("stato"))));
                 }
             }
         }
@@ -288,5 +296,7 @@ public class RichiestaMalattiaRepository {
                 );
             }
         }
+        // US23: primo invio e proroghe conservano i servizi coinvolti nello stesso commit.
+        CollegamentiCertificati.perRichiesta(connessione, richiestaId);
     }
 }

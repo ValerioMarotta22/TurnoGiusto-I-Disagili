@@ -1,0 +1,19 @@
+/* Stile dedicato al dettaglio US23: non modifica le altre schermate. */
+.pagina-commenti { -fx-background-color: #f3f6fb; -fx-font-family: "Segoe UI"; -fx-font-size: 13px; }
+.scheda { -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #dce5ef; -fx-border-radius: 12; -fx-padding: 16; }
+.titolo { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #17345c; }
+.occhiello { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #496988; }
+.sottotitolo, .autore-commento { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #17345c; }
+.secondario { -fx-text-fill: #52657b; -fx-font-size: 12px; }
+.button { -fx-padding: 9 16; -fx-background-radius: 7; -fx-cursor: hand; }
+.principale { -fx-background-color: #245a93; -fx-text-fill: white; -fx-font-weight: bold; }
+.principale:hover { -fx-background-color: #194879; }
+.button:focused { -fx-border-color: #548bc2; -fx-border-radius: 7; }
+.text-area { -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: #c9d6e5; }
+.text-area .content { -fx-background-color: white; -fx-background-radius: 8; }
+.list-view { -fx-background-color: transparent; -fx-border-color: #dce5ef; -fx-border-radius: 8; -fx-background-radius: 8; }
+.list-cell { -fx-padding: 12 16; -fx-background-color: white; -fx-border-color: transparent transparent #edf1f6 transparent; }
+.list-cell:selected { -fx-background-color: #e8f0fa; }
+.list-cell:empty { -fx-border-color: transparent; }
+.testo-commento { -fx-text-fill: #25384d; }
+.messaggio { -fx-background-color: #e5eef9; -fx-background-radius: 8; -fx-padding: 10 12; -fx-text-fill: #17345c; }

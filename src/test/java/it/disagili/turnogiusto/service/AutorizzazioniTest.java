@@ -30,17 +30,17 @@ class AutorizzazioniTest {
     void ilTitolareGestisceTuttoTranneLePagineDelDipendente() {
         assertEquals(EnumSet.of(Funzione.GESTIONE_DIPENDENTI, Funzione.DISPONIBILITA_PART_TIME, Funzione.FABBISOGNO,
                 Funzione.GENERA_PIANO, Funzione.MODIFICA_PIANO, Funzione.CONFRONTO_EQUITA,
-                Funzione.VALUTA_RICHIESTE), consentite(TITOLARE));
+                Funzione.VALUTA_RICHIESTE, Funzione.VALIDA_CERTIFICATI), consentite(TITOLARE));
     }
 
     @Test
     void ilDipendentePartTimeVedeISuoiTurniELeSueDisponibilitaSoltanto() {
-        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_DISPONIBILITA, Funzione.LE_MIE_RICHIESTE, Funzione.LE_MIE_RICHIESTE_MALATTIA), consentite(PART_TIME));
+        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_DISPONIBILITA, Funzione.LE_MIE_RICHIESTE, Funzione.LE_MIE_RICHIESTE_MALATTIA, Funzione.GESTIONE_CAPOSALA), consentite(PART_TIME));
     }
 
     @Test
     void ilDipendenteATempoPienoVedeSoloITuoiTurni() {
-        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_RICHIESTE, Funzione.LE_MIE_RICHIESTE_MALATTIA), consentite(TEMPO_PIENO));
+        assertEquals(EnumSet.of(Funzione.I_MIEI_TURNI, Funzione.LE_MIE_RICHIESTE, Funzione.LE_MIE_RICHIESTE_MALATTIA, Funzione.GESTIONE_CAPOSALA), consentite(TEMPO_PIENO));
     }
 
     @Test

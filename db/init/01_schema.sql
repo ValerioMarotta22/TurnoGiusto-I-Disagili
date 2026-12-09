@@ -202,9 +202,17 @@ CREATE TABLE certificato_malattia (
     data_fine DATE NOT NULL,
     nome_file VARCHAR(255) NOT NULL,
     contenuto_pdf MEDIUMBLOB NOT NULL,
-    stato ENUM('INVIATO', 'DA_CORREGGERE', 'DA_VALIDARE', 'VALIDATO', 'RIFIUTATO') NOT NULL DEFAULT 'INVIATO',
+    stato ENUM('INVIATO', 'VALIDATO', 'RIFIUTATO') NOT NULL DEFAULT 'INVIATO',
     nota_caposala VARCHAR(2000) NULL,
     data_invio DATETIME(6) NOT NULL,
+
+    -- US15: esito del titolare. Il controllo del caposala (US23) sta in commento_certificato.
+    motivo_rifiuto VARCHAR(2000) NULL,
+    valutato_il DATETIME(6) NULL,
+    valutato_da INT UNSIGNED NULL,
+
+    CONSTRAINT fk_certificato_malattia_valutatore
+        FOREIGN KEY (valutato_da) REFERENCES utente(id),
 
     -- La richiesta non puo essere eliminata lasciando documenti scollegati.
     CONSTRAINT fk_certificato_malattia_richiesta

@@ -31,11 +31,11 @@ class CertificatiMalattiaDatabaseTest extends DatabaseDisponibilitaSupport {
 
     @Test void salvaERileggePdfStatoNotaEProrogaSenzaPerdereIlPrimoDocumento() throws Exception {
         var primo = new CertificatoMalattia(giorno, giorno.plusDays(1), "certificato.pdf", pdf,
-                StatoCertificato.DA_CORREGGERE, "Nota di prova");
+                StatoCertificato.RIFIUTATO, "Nota di prova");
         int id = repository.salvaNuova(new RichiestaMalattia(mario, "Test schema condiviso", List.of(primo)), giorno.atTime(9, 0));
         var letto = repository.trovaPersonale(id, mario).certificati().getFirst();
         assertArrayEquals(pdf, letto.contenutoPdf());
-        assertEquals(StatoCertificato.DA_CORREGGERE, letto.stato());
+        assertEquals(StatoCertificato.RIFIUTATO, letto.stato());
         assertEquals("Nota di prova", letto.notaCaposala());
         var proroga = new CertificatoMalattia(giorno.plusDays(2), giorno.plusDays(3), "proroga.pdf", pdf);
         repository.aggiungiProroga(id, mario, proroga, giorno.plusDays(2).atTime(10, 0), corrente ->
