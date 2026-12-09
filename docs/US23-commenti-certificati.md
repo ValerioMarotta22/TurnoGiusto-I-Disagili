@@ -51,7 +51,13 @@ La proroga e un certificato distinto con un proprio ID e propri commenti.
 Il titolare deve validare lo specifico certificato aggiornandone `stato` a VALIDATO.
 L'integrazione con l'elenco/validazione reali di US15 non e verificata qui.
 
-L'elenco dei colleghi e rinviato, come concordato.
+La scheda Colleghi mostra gli altri dipendenti assegnati al servizio salvato,
+con nome, ruolo del turno e orario. Usa lo stesso controllo del codice, senza
+leggere contratti o contatti personali. La cena resta del giorno iniziale;
+quando termina oltre mezzanotte la schermata indica anche la data finale.
+Nei propri turni il codice si mostra e si copia direttamente nella riga
+dell'incarico; cambiando settimana o aggiornando i turni i codici visualizzati
+vengono cancellati e devono essere riletti.
 
 ## Verifiche
 

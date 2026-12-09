@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import java.net.URL?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
 <!-- PAGINA DEL DIPENDENTE: i suoi turni della settimana, letti dal piano salvato dal titolare.
      Sola lettura: il dipendente non puo' modificare niente, e vede solo i propri turni. -->
-<VBox spacing="12" stylesheets="@disponibilita.css" styleClass="pagina"
+<VBox spacing="12" styleClass="pagina"
       xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="it.disagili.turnogiusto.ui.MieiTurniController">
+    <stylesheets><URL value="@disponibilita.css"/><URL value="@codici-caposala.css"/></stylesheets>
     <padding>
         <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>
@@ -35,16 +37,10 @@
             <TableColumn fx:id="orarioColonna" text="Orario" prefWidth="150" sortable="false"/>
             <TableColumn fx:id="ruoloColonna" text="Ruolo" prefWidth="150" sortable="false"/>
             <!-- Incarico del servizio, non un posto o ore aggiuntive. -->
-            <TableColumn fx:id="caposalaColonna" text="Caposala" prefWidth="230" sortable="false"/>
+            <TableColumn fx:id="caposalaColonna" text="Caposala" minWidth="340" prefWidth="370" sortable="false"/>
         </columns>
     </TableView>
 
-    <HBox spacing="10" alignment="CENTER_LEFT">
-        <Label text="Codice caposala"/>
-        <TextField fx:id="codiceCaposala" editable="false" prefColumnCount="34"
-                   promptText="Usa Mostra codice sul tuo incarico" HBox.hgrow="ALWAYS"/>
-        <Button fx:id="copiaCodice" text="Copia codice" onAction="#onCopiaCodice" disable="true"/>
-    </HBox>
     <Label fx:id="totale" styleClass="sottotitolo"/>
     <Label fx:id="messaggio" styleClass="stato" wrapText="true"/>
 </VBox>

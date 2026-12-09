@@ -22,6 +22,22 @@ class GestioneCaposalaServiceTest {
             new AccessoServizioCaposala("ABC123", 5, LUNEDI, Servizio.CENA);
     private final GestioneCaposalaService service = alMomento(LUNEDI.atTime(12, 0));
 
+    @Test void colleghiUsaIdentitaDellaSessioneENegaTitolareEAnonimo() throws SQLException {
+        int[] letture = {0};
+        var repository = new GestioneCaposalaRepository() {
+            @Override public List<CollegaServizio> colleghi(String codice,int id) {
+                assertEquals("ABC123",codice); assertEquals(5,id);
+                letture[0]++; return List.of();
+            }
+        };
+        var gestione = new GestioneCaposalaService(repository);
+        assertTrue(gestione.colleghi(ANNA,"ABC123").isEmpty());
+        assertThrows(IllegalArgumentException.class,()->gestione.colleghi(null,"ABC123"));
+        var titolare = new Utente(1,"titolare",TipoUtente.TITOLARE,null,"Titolare",false);
+        assertThrows(IllegalArgumentException.class,()->gestione.colleghi(titolare,"ABC123"));
+        assertEquals(1,letture[0]);
+    }
+
     @Test
     void documentiECommentiUsanoIdentitaDipendenteEScartanoTitolare() throws SQLException {
         var chiamate = new java.util.ArrayList<String>();

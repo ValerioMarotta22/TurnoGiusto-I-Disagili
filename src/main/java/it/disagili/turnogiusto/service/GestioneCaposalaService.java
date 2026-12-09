@@ -65,6 +65,12 @@ public class GestioneCaposalaService {
         return certificati.elenco(codice, dipendente(utente));
     }
 
+    /** L'elenco usa il piano salvato e lo stesso codice personale dei certificati. */
+    public java.util.List<GestioneCaposalaRepository.CollegaServizio> colleghi(Utente utente, String codice)
+            throws SQLException {
+        return repository.colleghi(codice, dipendente(utente));
+    }
+
     public it.disagili.turnogiusto.repository.CertificatiCaposalaRepository.Dettaglio
             dettaglioCertificato(Utente utente, String codice, int id) throws SQLException {
         return certificati.dettaglio(codice, dipendente(utente), id);

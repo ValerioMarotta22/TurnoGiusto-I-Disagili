@@ -33,9 +33,13 @@ public class GestioneCaposalaController {
     @FXML private javafx.scene.control.TableView<it.disagili.turnogiusto.repository.CertificatiCaposalaRepository.Riepilogo> certificati;
     @FXML private javafx.scene.control.TableColumn<it.disagili.turnogiusto.repository.CertificatiCaposalaRepository.Riepilogo, String> nomeDipendente, titoloRichiesta, periodo;
     @FXML private Button apriCertificato;
+    @FXML private javafx.scene.control.TableView<it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio> colleghi;
+    @FXML private javafx.scene.control.TableColumn<it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio, String>
+            collegaNome, collegaRuolo, collegaOrario;
     private AccessoServizioCaposala accessoCorrente;
     private record Risposta(AccessoServizioCaposala accesso,
-            java.util.List<it.disagili.turnogiusto.repository.CertificatiCaposalaRepository.Riepilogo> documenti) { }
+            java.util.List<it.disagili.turnogiusto.repository.CertificatiCaposalaRepository.Riepilogo> documenti,
+            java.util.List<it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio> colleghi) { }
 
     public GestioneCaposalaController() {
         this(new GestioneCaposalaService(), () -> SessioneUtente.corrente().orElse(null), lavoro -> {
@@ -53,6 +57,17 @@ public class GestioneCaposalaController {
     }
 
     @FXML private void initialize() {
+        collegaNome.setCellValueFactory(c -> new javafx.beans.property.ReadOnlyStringWrapper(c.getValue().nome()));
+        collegaRuolo.setCellValueFactory(c -> new javafx.beans.property.ReadOnlyStringWrapper(c.getValue().ruolo().toString()));
+        var ora = DateTimeFormatter.ofPattern("HH:mm");
+        collegaOrario.setCellValueFactory(c -> {
+            var collega = c.getValue();
+            String giornoFine = collega.fine().toLocalDate().equals(collega.inizio().toLocalDate()) ? ""
+                    : " del " + collega.fine().format(DateTimeFormatter.ofPattern("dd/MM"));
+            return new javafx.beans.property.ReadOnlyStringWrapper(
+                    collega.inizio().format(ora) + " - " + collega.fine().format(ora) + giornoFine);
+        });
+        colleghi.setPlaceholder(new Label("Nessun altro dipendente assegnato a questo servizio."));
         nomeDipendente.setCellValueFactory(c -> new javafx.beans.property.ReadOnlyStringWrapper(c.getValue().dipendente()));
         titoloRichiesta.setCellValueFactory(c -> new javafx.beans.property.ReadOnlyStringWrapper(c.getValue().titolo()));
         var formato = DateTimeFormatter.ofPattern("dd/MM/uuuu");
@@ -87,7 +102,8 @@ public class GestioneCaposalaController {
         Task<Risposta> lavoro = new Task<>() {
             @Override protected Risposta call() throws Exception {
                 var accesso = gestione.accedi(utente, inserito);
-                return new Risposta(accesso, gestione.certificati(utente, accesso.codice()));
+                return new Risposta(accesso, gestione.certificati(utente, accesso.codice()),
+                        gestione.colleghi(utente, accesso.codice()));
             }
         };
         lavoro.setOnSucceeded(evento -> {
@@ -95,6 +111,7 @@ public class GestioneCaposalaController {
             var accesso = lavoro.getValue().accesso();
             accessoCorrente = accesso;
             certificati.getItems().setAll(lavoro.getValue().documenti());
+            colleghi.getItems().setAll(lavoro.getValue().colleghi());
             servizio.setText(accesso.servizio() + " del "
                     + accesso.giorno().format(DateTimeFormatter.ofPattern("dd/MM/uuuu")));
             dettaglio.setVisible(true);
@@ -109,7 +126,7 @@ public class GestioneCaposalaController {
             Throwable errore = lavoro.getException();
             messaggio.setText(errore instanceof IllegalArgumentException
                     ? errore.getMessage()
-                    : "Impossibile verificare il codice. Controlla la connessione e riprova.");
+                    : "Impossibile caricare il servizio. Controlla la connessione e lo schema del database e riprova.");
             // Conserviamo il codice per permettere una correzione o un nuovo tentativo.
         });
         try {
@@ -145,6 +162,7 @@ public class GestioneCaposalaController {
     private void nascondiServizio() {
         accessoCorrente = null;
         certificati.getItems().clear();
+        colleghi.getItems().clear();
         dettaglio.setVisible(false);
         dettaglio.setManaged(false);
         servizio.setText("");

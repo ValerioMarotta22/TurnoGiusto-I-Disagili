@@ -52,9 +52,24 @@ public class ControlloCertificatoController {
         commenti.setCellFactory(lista -> new ListCell<>() {
             @Override protected void updateItem(Commento c, boolean vuota) {
                 super.updateItem(c, vuota);
-                setText(vuota || c == null ? null : c.autore() + " — " + c.servizio() + " del "
-                        + c.giorno().format(data) + "\n" + c.inviato().format(ora) + "\n" + c.testo());
-                setWrapText(true);
+                // Separiamo autore, contesto e testo per rendere leggibili anche note lunghe.
+                setText(null);
+                setGraphic(null);
+                if (vuota || c == null) return;
+                var autore = new Label(c.autore());
+                autore.getStyleClass().add("autore-commento");
+                var contesto = new Label(c.servizio() + " del " + c.giorno().format(data)
+                        + " · Inviato il " + c.inviato().format(ora));
+                contesto.getStyleClass().add("secondario");
+                var testo = new Label(c.testo());
+                testo.getStyleClass().add("testo-commento");
+                var scheda = new javafx.scene.layout.VBox(5, autore, contesto, testo);
+                scheda.prefWidthProperty().bind(lista.widthProperty().subtract(52));
+                for (var etichetta : new Label[]{autore, contesto, testo}) {
+                    etichetta.setWrapText(true);
+                    etichetta.setMaxWidth(Double.MAX_VALUE);
+                }
+                setGraphic(scheda);
             }
         });
         carica("");

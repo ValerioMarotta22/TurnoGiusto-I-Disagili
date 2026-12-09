@@ -30,10 +30,20 @@ class GestioneCaposalaControllerTest {
         Button esci;
         Label messaggio;
         VBox dettaglio;
+        TableView<it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio> colleghi;
+        boolean erroreColleghi;
 
         void apri() throws Exception {
             suJavaFx(() -> {
                 var service = new GestioneCaposalaService() {
+                    @Override public List<it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio>
+                            colleghi(Utente u, String codice) throws SQLException {
+                        assertEquals(ANNA, u); assertEquals("ABC123", codice);
+                        if (erroreColleghi) throw new SQLException("Errore lettura colleghi");
+                        return List.of(new it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio(
+                                6, "Luca Rossi", Ruolo.CUOCO, LocalDate.of(2026,12,13).atTime(17,0),
+                                LocalDate.of(2026,12,14).atStartOfDay()));
+                    }
                     @Override public List<it.disagili.turnogiusto.repository.CertificatiCaposalaRepository.Riepilogo>
                             certificati(Utente u, String codice) { return List.of(); }
                     @Override public AccessoServizioCaposala accedi(Utente corrente, String testo) throws SQLException {
@@ -53,6 +63,8 @@ class GestioneCaposalaControllerTest {
                 esci = (Button) loader.getNamespace().get("esciServizio");
                 messaggio = (Label) loader.getNamespace().get("messaggio");
                 dettaglio = (VBox) loader.getNamespace().get("dettaglio");
+                colleghi = (TableView<it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio>)
+                        loader.getNamespace().get("colleghi");
                 return null;
             });
         }
@@ -72,6 +84,7 @@ class GestioneCaposalaControllerTest {
         var v = new Vista(); v.apri(); v.invia();
         suJavaFx(() -> {
             assertFalse(v.dettaglio.isVisible());
+            assertTrue(v.colleghi.getItems().isEmpty());
             assertTrue(v.accedi.isDisabled());
             v.accedi.fire();
             assertEquals(1, v.lavori.size());
@@ -82,8 +95,13 @@ class GestioneCaposalaControllerTest {
             assertTrue(v.dettaglio.isVisible());
             assertEquals("Cena del 13/12/2026", ((Label) v.loader.getNamespace().get("servizio")).getText());
             assertEquals(1, v.chiamate);
+            assertEquals(1, v.colleghi.getItems().size());
+            assertEquals("Luca Rossi", v.colleghi.getItems().getFirst().nome());
+            var orario = (TableColumn<?, ?>) v.loader.getNamespace().get("collegaOrario");
+            assertEquals("17:00 - 00:00 del 14/12", orario.getCellData(0));
             v.esci.fire();
             assertFalse(v.dettaglio.isVisible());
+            assertTrue(v.colleghi.getItems().isEmpty());
             assertEquals("", v.codice.getText());
             return null;
         });
@@ -133,6 +151,19 @@ class GestioneCaposalaControllerTest {
             assertTrue(v.accedi.isDisabled());
             assertEquals("", v.codice.getText());
             assertTrue(v.messaggio.getText().contains("sessione è cambiata"));
+            assertTrue(v.colleghi.getItems().isEmpty());
+            return null;
+        });
+    }
+
+    @Test void erroreColleghiNonLasciaVisibiliDatiDelPrecedenteAccesso() throws Exception {
+        var v = new Vista(); v.apri(); v.invia(); v.completa();
+        v.erroreColleghi = true;
+        v.invia(); v.completa();
+        suJavaFx(() -> {
+            assertFalse(v.dettaglio.isVisible());
+            assertTrue(v.colleghi.getItems().isEmpty());
+            assertTrue(v.messaggio.getText().contains("Impossibile caricare il servizio"));
             return null;
         });
     }

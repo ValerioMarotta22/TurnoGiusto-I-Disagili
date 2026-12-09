@@ -18,10 +18,14 @@
         <Button fx:id="accedi" text="Accedi" onAction="#onAccedi" styleClass="principale"/>
     </HBox>
     <Label fx:id="messaggio" text="Inserisci un codice per accedere a un servizio." wrapText="true" styleClass="stato"/>
-    <VBox fx:id="dettaglio" spacing="12" visible="false" managed="false">
+    <VBox fx:id="dettaglio" spacing="12" visible="false" managed="false" VBox.vgrow="ALWAYS">
         <Separator/>
         <Label fx:id="servizio" styleClass="sottotitolo"/>
-        <Label text="Certificati relativi al servizio"/>
+        <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" minHeight="260">
+        <tabs>
+        <Tab text="Certificati">
+        <VBox spacing="12">
+        <padding><Insets top="12" right="4" bottom="8" left="4"/></padding>
         <TableView fx:id="certificati" prefHeight="300">
             <columns>
                 <TableColumn fx:id="nomeDipendente" text="Dipendente" prefWidth="190"/>
@@ -30,6 +34,23 @@
             </columns>
         </TableView>
         <Button fx:id="apriCertificato" text="Apri certificato" onAction="#onApriCertificato"/>
+        </VBox>
+        </Tab>
+        <Tab text="Colleghi">
+        <VBox spacing="12">
+            <padding><Insets top="12" right="4" bottom="8" left="4"/></padding>
+            <Label text="Chi lavora con te in questo servizio" styleClass="sottotitolo"/>
+            <TableView fx:id="colleghi" prefHeight="300" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="collegaNome" text="Dipendente" prefWidth="240"/>
+                    <TableColumn fx:id="collegaRuolo" text="Ruolo" prefWidth="170"/>
+                    <TableColumn fx:id="collegaOrario" text="Orario" prefWidth="220"/>
+                </columns>
+            </TableView>
+        </VBox>
+        </Tab>
+        </tabs>
+        </TabPane>
         <Button fx:id="esciServizio" text="Esci dal servizio" onAction="#onEsciServizio"/>
     </VBox>
 </VBox>

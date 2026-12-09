@@ -26,6 +26,42 @@ import java.util.function.Supplier;
  * sostituisce infatti il piano a ogni salvataggio, cambiandone gli ID tecnici.
  */
 public class GestioneCaposalaRepository {
+    /** Solo dati di servizio: nessun contratto, contatto personale o documento medico. */
+    public record CollegaServizio(int dipendenteId, String nome,
+            it.disagili.turnogiusto.model.Ruolo ruolo, LocalDateTime inizio, LocalDateTime fine) { }
+
+    /**
+     * Legge chi e assegnato al medesimo servizio del codice, escluso il caposala stesso.
+     * Data e servizio provengono dall'accesso verificato, mai da una scelta libera della UI.
+     * Gli orari e il ruolo sono quelli della riga del piano, anche oltre mezzanotte.
+     */
+    public java.util.List<CollegaServizio> colleghi(String codice, int dipendenteId) throws SQLException {
+        verificaParametri(codice, dipendenteId);
+        try (var connessione = connessioni.apri()) {
+            var accesso = trovaAccesso(connessione, codice, dipendenteId).orElseThrow(() ->
+                    new IllegalArgumentException("Codice scaduto oppure incarico non disponibile."));
+            try (var s = connessione.prepareStatement("""
+                    SELECT DISTINCT d.id, CONCAT(d.nome, ' ', d.cognome) AS nome,
+                           t.ruolo, t.inizio, t.fine
+                    FROM turno t
+                    JOIN assegnazione_turno a ON a.turno_id = t.id
+                    JOIN dipendente d ON d.id = a.dipendente_id
+                    WHERE DATE(t.inizio) = ? AND t.servizio = ? AND d.id <> ?
+                    ORDER BY t.ruolo, nome, d.id, t.inizio, t.fine
+                    """)) {
+                s.setObject(1, accesso.giorno());
+                s.setString(2, accesso.servizio().name());
+                s.setInt(3, accesso.dipendenteId());
+                var colleghi = new java.util.ArrayList<CollegaServizio>();
+                try (var rs = s.executeQuery()) {
+                    while (rs.next()) colleghi.add(new CollegaServizio(rs.getInt("id"), rs.getString("nome"),
+                            it.disagili.turnogiusto.model.Ruolo.valueOf(rs.getString("ruolo")),
+                            rs.getObject("inizio", LocalDateTime.class), rs.getObject("fine", LocalDateTime.class)));
+                }
+                return java.util.List.copyOf(colleghi);
+            }
+        }
+    }
     private final FornitoreConnessioni connessioni;
     private final Supplier<String> generatoreCodici;
     private final Clock orologio;
