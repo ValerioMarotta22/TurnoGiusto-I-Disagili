@@ -1,0 +1,9 @@
+/* US-20: le celle in squilibrio si notano subito, anche su una riga selezionata. */
+.table-row-cell .table-cell.squilibrio {
+    -fx-background-color: #fce8e6;
+    -fx-text-fill: #9c2424;
+    -fx-font-weight: bold;
+}
+
+/* Margini ridotti nelle celle: le frasi con la media ci stanno intere alla larghezza normale della finestra. */
+.table-row-cell .table-cell { -fx-padding: 10 5; }

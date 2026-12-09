@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!-- US-20: il titolare confronta i turni serali e nel weekend dei dipendenti. Sola lettura. -->
+<VBox spacing="12" stylesheets="@disponibilita.css, @confronto-equita.css" styleClass="pagina"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="it.disagili.turnogiusto.ui.ConfrontoEquitaController">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <Label text="Confronto serali e weekend" styleClass="titolo"/>
+
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="Fino alla settimana del"/>
+        <DatePicker fx:id="fino" editable="false" prefWidth="145" accessibleText="Ultima settimana del confronto"/>
+        <Label text="Settimane"/>
+        <Spinner fx:id="settimane" prefWidth="75" accessibleText="Numero di settimane da confrontare"/>
+        <Button fx:id="confronta" text="Confronta" onAction="#onConfronta" styleClass="principale"/>
+    </HBox>
+    <Label fx:id="intervallo" styleClass="nota"/>
+
+    <TableView fx:id="tabella" VBox.vgrow="ALWAYS" minHeight="160">
+        <columnResizePolicy>
+            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+        </columnResizePolicy>
+        <placeholder>
+            <Label text="Nessun dato da confrontare."/>
+        </placeholder>
+        <columns>
+            <TableColumn fx:id="nomeColonna" text="Dipendente" prefWidth="125"/>
+            <TableColumn fx:id="ruoloColonna" text="Ruolo" prefWidth="155"/>
+            <TableColumn fx:id="motivoColonna" text="Segnalazione" prefWidth="160"/>
+            <TableColumn fx:id="seraliColonna" text="Turni serali" prefWidth="230"/>
+            <TableColumn fx:id="weekendColonna" text="Turni nel weekend" prefWidth="230"/>
+            <TableColumn fx:id="totaleColonna" text="Totale" prefWidth="55"/>
+        </columns>
+    </TableView>
+
+    <Label fx:id="regola" styleClass="nota" wrapText="true" minHeight="-Infinity"/>
+    <Label fx:id="messaggio" styleClass="stato" wrapText="true" maxWidth="Infinity"/>
+</VBox>
