@@ -11,6 +11,8 @@ import it.disagili.turnogiusto.service.ModificaPianoException;
 import it.disagili.turnogiusto.service.ModificaPianoService;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.ListChangeListener;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -19,6 +21,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -156,6 +159,7 @@ public class ModificaPianoController {
         settimana.setConverter(new LocalDateStringConverter(DATA, DATA));
         settimana.setValue(LocalDate.now());
         configuraTabella();
+        configuraAvvisi();
 
         // Quando cambia la riga scelta nella tabella si aggiorna il pannello di modifica.
         tabella.getSelectionModel().selectedItemProperty().addListener((osservabile, prima, dopo) -> aggiornaPannello());
@@ -163,6 +167,25 @@ public class ModificaPianoController {
         daSostituire.valueProperty().addListener((osservabile, prima, dopo) -> aggiornaPulsanti());
         nuovaPersona.valueProperty().addListener((osservabile, prima, dopo) -> aggiornaPulsanti());
         aggiornaPulsanti();
+    }
+
+    private void configuraAvvisi() {
+        // Il riquadro torna neutro quando gli avvisi vengono risolti o il piano viene svuotato.
+        violazioni.getItems().addListener((ListChangeListener<String>) cambiamento ->
+                violazioni.pseudoClassStateChanged(PseudoClass.getPseudoClass("con-avvisi"),
+                        !violazioni.getItems().isEmpty()));
+        violazioni.setCellFactory(lista -> new ListCell<>() {
+            {
+                // A capo anche per i messaggi lunghi, lasciando spazio alla barra di scorrimento.
+                setWrapText(true);
+                prefWidthProperty().bind(lista.widthProperty().subtract(24));
+                setMaxWidth(USE_PREF_SIZE);
+            }
+            @Override protected void updateItem(String testo, boolean vuota) {
+                super.updateItem(testo, vuota);
+                setText(vuota ? null : testo);
+            }
+        });
     }
 
     // Dice a ogni colonna quale dato della riga (un Turno) mostrare.
