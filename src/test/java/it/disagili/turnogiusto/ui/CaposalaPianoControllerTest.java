@@ -40,7 +40,7 @@ class CaposalaPianoControllerTest {
         try {
             var loader = suJavaFx(() -> {
                 var fxml = new FXMLLoader(getClass().getResource("caposala-piano-view.fxml"));
-                var controller = new CaposalaPianoController(piano, Map.of(5, "Persona 5"), risultato::set, data -> persone);
+                var controller = new CaposalaPianoController(piano, Map.of(5, "Persona 5"), risultato::set, data -> persone, () -> List.of());
                 controller.abilitaModificaSingola();
                 fxml.setControllerFactory(t -> controller);
                 fxml.load();
@@ -83,6 +83,49 @@ class CaposalaPianoControllerTest {
         } finally { SessioneUtente.esci(); }
     }
     @Test
+    void caposalaAssenteEvidenziatoEPropostiSoloIColleghiPresenti() throws Exception {
+        var giorno = LocalDate.of(2026, 11, 30);
+        var inizio = giorno.atTime(18, 0);
+        var fine = giorno.plusDays(1).atTime(0, 30);
+        var turno = new Turno(Servizio.CENA, Ruolo.CAMERIERE, inizio, fine, 2,
+                List.of(new AssegnazioneTurno(5, inizio, fine), new AssegnazioneTurno(6, inizio, fine)));
+        var piano = new PianoSettimanale(giorno, List.of(turno),
+                List.of(new AssegnazioneCaposala(giorno, Servizio.CENA, 5, true)));
+        var persone = List.of(5, 6).stream().map(id -> new Dipendente(id, "Persona", "" + id, Ruolo.CAMERIERE,
+                new Contratto(id, TipoContratto.FULL_TIME, 40, BigDecimal.TEN, giorno))).toList();
+        var ferie = new Assenza(5, giorno.atStartOfDay(), giorno.plusDays(1).atStartOfDay(), TipoAssenza.FERIE, 1);
+        var caricati = new CountDownLatch(1);
+        SessioneUtente.accedi(new Utente(1, "titolare", TipoUtente.TITOLARE, null, "Titolare", false));
+        try {
+            var loader = suJavaFx(() -> {
+                var fxml = new FXMLLoader(getClass().getResource("caposala-piano-view.fxml"));
+                var controller = new CaposalaPianoController(piano, Map.of(5, "Persona 5"), p -> { },
+                        data -> persone, () -> List.of(ferie));
+                controller.abilitaModificaSingola();
+                fxml.setControllerFactory(t -> controller);
+                fxml.load();
+                @SuppressWarnings("unchecked")
+                TableView<CaposalaPianoController.Riga> tabella =
+                        (TableView<CaposalaPianoController.Riga>) fxml.getNamespace().get("tabella");
+                assertEquals("Assente: da sostituire", tabella.getItems().getFirst().stato());
+                assertTrue(tabella.getItems().getFirst().evidenzia());
+                ((Label) fxml.getNamespace().get("messaggio")).textProperty().addListener((o, a, b) -> {
+                    if (b.startsWith("Scegli il caposala")) caricati.countDown();
+                });
+                tabella.getSelectionModel().selectFirst();
+                return fxml;
+            });
+            assertTrue(caricati.await(10, TimeUnit.SECONDS));
+            suJavaFx(() -> {
+                @SuppressWarnings("unchecked")
+                var scelta = (ComboBox<Dipendente>) loader.getNamespace().get("candidato");
+                assertEquals(List.of(6), scelta.getItems().stream().map(Dipendente::getId).toList());
+                return null;
+            });
+        } finally { SessioneUtente.esci(); }
+    }
+
+    @Test
     void tabellaConfermaLaStessaBozzaEAggiornaStatoEColore() throws Exception {
         var giorno = LocalDate.of(2026, 11, 30);
         var inizio = giorno.atTime(18, 0);
@@ -100,7 +143,7 @@ class CaposalaPianoControllerTest {
             var loader = suJavaFx(() -> {
                 var fxml = new FXMLLoader(getClass().getResource("caposala-piano-view.fxml"));
                 var controller = new CaposalaPianoController(piano, Map.of(5, "Anna Rossi"),
-                        risultato::set, data -> List.of(persona));
+                        risultato::set, data -> List.of(persona), () -> List.of());
                 controller.abilitaModificaSingola();
                 fxml.setControllerFactory(t -> controller);
                 Parent radice = fxml.load();

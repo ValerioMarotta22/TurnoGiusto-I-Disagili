@@ -62,7 +62,14 @@ public class ModificaPianoController {
                 tabella.refresh();
                 aggiornaPulsanti();
                 info("Incarico aggiornato nella bozza. Premi Salva piano per conservarlo.");
-            });
+                // L'avviso sul caposala mancante va ricalcolato dopo la nuova scelta.
+                try {
+                    mostraEsito(servizio.verifica(corrente));
+                } catch (SQLException e) {
+                    errore(ERRORE_DATABASE);
+                }
+            }, new it.disagili.turnogiusto.repository.DipendenteRepository()::trovaTutti,
+                    () -> servizio.assenzeSettimana(lunedi, corrente));
             controller.abilitaModificaSingola();
             loader.setControllerFactory(tipo -> controller);
             javafx.scene.Parent contenuto = loader.load();

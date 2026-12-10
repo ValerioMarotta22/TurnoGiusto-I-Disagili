@@ -101,6 +101,36 @@ class ModificaPianoAssenzeTest {
         assertEquals(festivi, festiviSalvati);
     }
 
+    @Test void apertoIlPianoIlCaposalaAssenteVieneSegnalatoFinoAllaNuovaScelta() throws Exception {
+        persone.add(persona(1, Ruolo.CAMERIERE));
+        persone.add(persona(2, Ruolo.CAMERIERE));
+        persone.add(persona(3, Ruolo.CAMERIERE));
+        LocalDate giorno = LUNEDI.plusDays(3);
+        Turno riga = turno(Ruolo.CAMERIERE, giorno, Servizio.CENA, 1, 2);
+        var piano = new PianoSettimanale(LUNEDI, List.of(riga),
+                List.of(new AssegnazioneCaposala(giorno, Servizio.CENA, 1)));
+        assertTrue(service.verifica(piano).violazioni().stream().noneMatch(v -> v.contains("caposala")));
+
+        periodi.add(new Assenza(1, giorno.atStartOfDay(), giorno.plusDays(1).atStartOfDay(),
+                TipoAssenza.MALATTIA, 1));
+        String avviso = avvisoCaposala(piano);
+        assertTrue(avviso.contains("manca il caposala: Persona 1 Test è assente"), avviso);
+        assertTrue(avviso.contains("Possono sostituirlo: Persona 2 Test."), avviso);
+
+        // Sostituito nel turno: l'incarico va ancora affidato a qualcuno.
+        var sostituito = service.sostituisci(piano, riga, 1, 3).piano();
+        assertTrue(avvisoCaposala(sostituito).contains("Persona 2 Test, Persona 3 Test."));
+
+        var deciso = new CaposalaService().assegna(sostituito, giorno, Servizio.CENA,
+                persone.get(2), periodi);
+        assertTrue(service.verifica(deciso).violazioni().stream().noneMatch(v -> v.contains("caposala")));
+    }
+
+    private String avvisoCaposala(PianoSettimanale piano) throws SQLException {
+        return service.verifica(piano).violazioni().stream().filter(v -> v.contains("caposala"))
+                .findFirst().orElseThrow();
+    }
+
     @Test void assenzeNonLeggibiliNonDiventanoDisponibilitaImplicite() {
         persone.add(persona(1, Ruolo.CUOCO));
         Turno riga = turno(Ruolo.CUOCO, LUNEDI, Servizio.PRANZO);

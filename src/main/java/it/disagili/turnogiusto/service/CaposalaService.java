@@ -1,5 +1,6 @@
 package it.disagili.turnogiusto.service;
 
+import it.disagili.turnogiusto.model.Assenza;
 import it.disagili.turnogiusto.model.Dipendente;
 import it.disagili.turnogiusto.model.PianoSettimanale;
 import it.disagili.turnogiusto.model.Ruolo;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Optional;
 import java.util.Map;
 import java.util.Comparator;
+import java.util.stream.Collectors;
 
 /**
  * Gestisce le regole per l'incarico di caposala.
@@ -21,6 +23,14 @@ public class CaposalaService {
     /** Conferma atomica in memoria: se un servizio ha problemi, nessun incarico cambia. */
     public PianoSettimanale confermaTutti(PianoSettimanale piano,
                                          Map<LocalDate, List<Dipendente>> dati) {
+        return confermaTutti(piano, dati, List.of());
+    }
+
+    /** Come sopra, ma un caposala in ferie, permesso o malattia blocca la conferma. */
+    public PianoSettimanale confermaTutti(PianoSettimanale piano,
+                                         Map<LocalDate, List<Dipendente>> dati,
+                                         List<Assenza> assenze) {
+        Objects.requireNonNull(assenze);
         Objects.requireNonNull(piano);
         Objects.requireNonNull(dati);
         var problemi = new ArrayList<String>();
@@ -42,6 +52,8 @@ public class CaposalaService {
                     .findFirst().orElse(null);
             if (!haRequisitiNelServizio(piano, giorno, servizio, persona)) {
                 problemi.add(chiave + ": caposala non idoneo o dati non disponibili");
+            } else if (assente(piano, giorno, servizio, persona.getId(), assenze)) {
+                problemi.add(chiave + ": caposala assente, scegline un altro");
             }
         }
         // Anche un incarico rimasto senza righe di servizio non va confermato.
@@ -62,7 +74,7 @@ public class CaposalaService {
      * Conserva gli incarichi esistenti, anche se richiedono una verifica.
      * Non modifica turni, ore o numero di persone assegnate.
      *
-     * Il controllo delle assenze resta da collegare.
+     * Le assenze non servono qui: la generazione non assegna ai turni chi è assente.
      */
     public PianoSettimanale proponi(
             PianoSettimanale piano,
@@ -129,8 +141,8 @@ public class CaposalaService {
 
     /**
      * Unisce i requisiti contrattuali alla presenza effettiva nel servizio scelto.
-     * Non aggiunge turni e non modifica il piano. Ferie, permessi e malattie
-     * non sono ancora verificati da questo metodo.
+     * Non aggiunge turni e non modifica il piano. Le assenze si controllano a parte
+     * con {@link #assente}.
      * Il contratto del dipendente deve essere quello relativo al giorno richiesto.
      */
     public boolean haRequisitiNelServizio(PianoSettimanale piano, LocalDate giorno,
@@ -159,8 +171,8 @@ public class CaposalaService {
      * e presenza nel servizio selezionato.
      *
      * I dipendenti devono essere forniti con il contratto relativo
-     * al giorno del servizio. Ferie, permessi e malattie richiedono
-     * ancora il collegamento ai controlli delle assenze.
+     * al giorno del servizio. Per escludere chi è assente si usa la
+     * versione che riceve anche le assenze.
      *
      * Non assegna automaticamente il caposala e non modifica il piano.
      */
@@ -182,14 +194,76 @@ public class CaposalaService {
                 .toList();
     }
 
+    /** Candidati che, in più, non sono in ferie, permesso o malattia durante quel servizio. */
+    public List<Dipendente> candidati(PianoSettimanale piano, LocalDate giorno, Servizio servizio,
+                                     List<Dipendente> dipendenti, List<Assenza> assenze) {
+        Objects.requireNonNull(assenze, "Le assenze sono obbligatorie.");
+        return candidati(piano, giorno, servizio, dipendenti).stream()
+                .filter(d -> !assente(piano, giorno, servizio, d.getId(), assenze))
+                .toList();
+    }
+
+    /** Vero se un'assenza del dipendente si sovrappone all'orario dei camerieri di quel servizio. */
+    public boolean assente(PianoSettimanale piano, LocalDate giorno, Servizio servizio,
+                           int dipendenteId, List<Assenza> assenze) {
+        return piano.turni().stream()
+                .filter(turno -> turno.inizio().toLocalDate().equals(giorno)
+                        && turno.servizio() == servizio && turno.ruolo() == Ruolo.CAMERIERE)
+                .anyMatch(turno -> assenze.stream().anyMatch(a -> a.dipendenteId() == dipendenteId
+                        && a.siSovrappone(turno.inizio(), turno.fine())));
+    }
+
+    /**
+     * US22: segnala che a un servizio manca il caposala perché la persona incaricata è assente,
+     * non è più nel turno o non ha più i requisiti, e propone chi può sostituirla.
+     * Vuoto se il servizio non ha un incarico oppure l'incaricato è regolarmente presente.
+     */
+    public Optional<String> caposalaMancante(PianoSettimanale piano, LocalDate giorno, Servizio servizio,
+                                             List<Dipendente> dipendenti, List<Assenza> assenze) {
+        var incarico = piano.caposala().stream()
+                .filter(a -> a.giorno().equals(giorno) && a.servizio() == servizio)
+                .findFirst();
+        if (incarico.isEmpty()) {
+            return Optional.empty();
+        }
+        int id = incarico.get().dipendenteId();
+        var persona = dipendenti.stream().filter(Objects::nonNull)
+                .filter(d -> d.getId() == id).findFirst().orElse(null);
+        String problema;
+        if (assente(piano, giorno, servizio, id, assenze)) {
+            problema = " è assente";
+        } else if (!haRequisitiNelServizio(piano, giorno, servizio, persona)) {
+            problema = " non è più nel turno o non ha i requisiti";
+        } else {
+            return Optional.empty();
+        }
+        String nome = persona == null ? "il dipendente incaricato" : persona.getNomeCompleto();
+        String sostituti = candidati(piano, giorno, servizio, dipendenti, assenze).stream()
+                .map(Dipendente::getNomeCompleto)
+                .collect(Collectors.joining(", "));
+        return Optional.of("manca il caposala: " + nome + problema + ". " + (sostituti.isEmpty()
+                ? "Nessun cameriere full-time del turno può sostituirlo."
+                : "Possono sostituirlo: " + sostituti + "."));
+    }
+
+    /** Come {@link #assegna}, ma rifiuta una persona assente in quel servizio. */
+    public PianoSettimanale assegna(PianoSettimanale piano, LocalDate giorno, Servizio servizio,
+                                    Dipendente dipendente, List<Assenza> assenze) {
+        Objects.requireNonNull(assenze, "Le assenze sono obbligatorie.");
+        if (dipendente != null && assente(piano, giorno, servizio, dipendente.getId(), assenze)) {
+            throw new IllegalArgumentException(
+                    dipendente.getNomeCompleto() + " è assente durante questo servizio: scegli un'altra persona.");
+        }
+        return assegna(piano, giorno, servizio, dipendente);
+    }
+
     /**
      * Applica la scelta del caposala alla bozza, senza salvare sul database.
      *
      * Conserva i turni e gli incarichi degli altri servizi.
      * Il piano ricevuto resta invariato: viene restituito un nuovo piano.
      *
-     * Prima del collegamento alla schermata dovremo integrare anche
-     * il controllo delle assenze e l'autorizzazione del titolare.
+     * L'autorizzazione del titolare è controllata dalla schermata.
      */
     public PianoSettimanale assegna(
             PianoSettimanale piano,
@@ -235,7 +309,7 @@ public class CaposalaService {
      * Conserva la scelta salvata, così il titolare può vedere chi era incaricato.
      *
      * I dipendenti devono avere il contratto relativo al giorno del servizio.
-     * Ferie, permessi e malattie non sono ancora inclusi in questo controllo.
+     * Le assenze sono segnalate da {@link #caposalaMancante}.
      */
     public Optional<String> avviso(
             PianoSettimanale piano,
