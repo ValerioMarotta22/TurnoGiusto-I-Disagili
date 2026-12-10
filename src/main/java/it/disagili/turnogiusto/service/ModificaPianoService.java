@@ -174,6 +174,26 @@ public class ModificaPianoService {
         return avvisi;
     }
 
+    // US22: per ogni incarico, avvisa se il caposala è assente o non è più nel turno.
+    // Sono avvisi: il salvataggio resta bloccato soltanto dalle assenze nei turni.
+    private List<String> avvisiCaposala(PianoSettimanale piano) throws SQLException {
+        if (piano.caposala().isEmpty()) return List.of();
+        List<Assenza> periodi = assenzeSettimana(piano.inizioSettimana(), piano);
+        CaposalaService regole = new CaposalaService();
+        Map<LocalDate, List<Dipendente>> perGiorno = new HashMap<>();
+        List<String> avvisi = new ArrayList<>();
+        for (var incarico : piano.caposala()) {
+            if (!perGiorno.containsKey(incarico.giorno())) {
+                perGiorno.put(incarico.giorno(), dipendenti.trovaTutti(incarico.giorno()));
+            }
+            regole.caposalaMancante(piano, incarico.giorno(), incarico.servizio(),
+                            perGiorno.get(incarico.giorno()), periodi)
+                    .ifPresent(testo -> avvisi.add(incarico.giorno().format(GIORNO) + " "
+                            + incarico.servizio() + " - " + testo));
+        }
+        return avvisi;
+    }
+
     // ======================================================================
     // PIANO DI BASE E NOMI (servono alla schermata)
     // ======================================================================
@@ -213,6 +233,7 @@ public class ModificaPianoService {
         // Gli avvisi sul fabbisogno non dipendono dai controlli di US07: si calcolano sempre, dal piano.
         List<String> fabbisogno = avvisiFabbisogno(piano);
         fabbisogno.addAll(avvisiAssenze(piano));
+        fabbisogno.addAll(avvisiCaposala(piano));
         try {
             // Le assegnazioni "confinanti" (giorno prima e dopo la settimana) si leggono dal database.
             List<AssegnazioneTurno> confinanti = piani.trovaConfinanti(piano.inizioSettimana());

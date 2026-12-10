@@ -13,8 +13,10 @@ import java.util.function.Consumer;
 
 /** Revisione della stessa bozza del generatore, senza scritture sul database. */
 public class CaposalaPianoController {
-    record Riga(LocalDate giorno, Servizio servizio, String nome, String stato, boolean proposta) { }
+    record Riga(LocalDate giorno, Servizio servizio, String nome, String stato, boolean evidenzia) { }
     @FunctionalInterface interface Lettura { List<Dipendente> leggi(LocalDate giorno) throws Exception; }
+    /** Ferie, permessi e malattie della settimana del piano. */
+    @FunctionalInterface interface LetturaAssenze { List<Assenza> leggi() throws Exception; }
     @FXML private TableView<Riga> tabella;
     @FXML private TableColumn<Riga, String> giornoColonna, servizioColonna, nomeColonna, statoColonna;
     @FXML private Button confermaTutti;
@@ -28,14 +30,21 @@ public class CaposalaPianoController {
     private final Map<Integer, String> nomi;
     private final Consumer<PianoSettimanale> aggiorna;
     private final Lettura lettura;
+    private final LetturaAssenze letturaAssenze;
+    // Servono alla tabella; prima di ogni scelta vengono comunque rilette.
+    private volatile List<Assenza> assenze = List.of();
     private boolean verificaInCorso;
     boolean verificaInCorso() { return verificaInCorso; }
 
     CaposalaPianoController(PianoSettimanale piano, Map<Integer, String> nomi, Consumer<PianoSettimanale> aggiorna) {
-        this(piano, nomi, aggiorna, new DipendenteRepository()::trovaTutti);
+        this(piano, nomi, aggiorna, new DipendenteRepository()::trovaTutti,
+                () -> new AssenzaService().trovaNelPeriodo(piano.inizioSettimana().atStartOfDay(),
+                        piano.inizioSettimana().plusDays(8).atStartOfDay()));
     }
     CaposalaPianoController(PianoSettimanale piano, Map<Integer, String> nomi,
-                           Consumer<PianoSettimanale> aggiorna, Lettura lettura) {
+                           Consumer<PianoSettimanale> aggiorna, Lettura lettura,
+                           LetturaAssenze letturaAssenze) {
+        this.letturaAssenze = letturaAssenze;
         this.piano = piano;
         this.nomi = new HashMap<>(nomi);
         this.aggiorna = aggiorna;
@@ -63,10 +72,20 @@ public class CaposalaPianoController {
                 setText(vuota ? null : nome);
                 Riga riga = getTableRow() == null ? null : getTableRow().getItem();
                 // Ripulire lo stile evita nomi rossi su celle riciclate dopo la conferma.
-                setStyle(!vuota && riga != null && riga.proposta() ? "-fx-text-fill: #b42318;" : "");
+                setStyle(!vuota && riga != null && riga.evidenzia() ? "-fx-text-fill: #b42318;" : "");
             }
         });
+        // In generazione gli assenti non entrano nei turni: la lettura serve solo in modifica.
+        boolean assenzeLette = true;
+        if (modalitaModifica) {
+            try {
+                assenze = letturaAssenze.leggi();
+            } catch (Exception e) {
+                assenzeLette = false;
+            }
+        }
         mostra();
+        if (!assenzeLette) messaggio.setText("Assenze non leggibili: lo stato dei caposala potrebbe non essere aggiornato.");
     }
     private void mostra() {
         var righe = new ArrayList<Riga>();
@@ -77,15 +96,31 @@ public class CaposalaPianoController {
                         && t.servizio() == servizio)) continue;
                 var incarico = piano.caposala().stream().filter(a -> a.giorno().equals(giorno)
                         && a.servizio() == servizio).findFirst();
-                righe.add(incarico.map(a -> new Riga(giorno, servizio,
-                        nomi.getOrDefault(a.dipendenteId(), "Dipendente " + a.dipendenteId()),
-                        a.confermato() ? "Confermato" : "Da confermare", !a.confermato()))
-                        .orElse(new Riga(giorno, servizio, "—", "Da assegnare", false)));
+                righe.add(incarico.map(a -> {
+                    String stato = stato(a);
+                    return new Riga(giorno, servizio,
+                            nomi.getOrDefault(a.dipendenteId(), "Dipendente " + a.dipendenteId()),
+                            stato, !stato.equals("Confermato"));
+                }).orElse(new Riga(giorno, servizio, "—", "Da assegnare", false)));
             }
         }
         tabella.getItems().setAll(righe);
         tabella.refresh();
         confermaTutti.setDisable(piano.caposala().stream().noneMatch(a -> !a.confermato()));
+    }
+    private String stato(AssegnazioneCaposala incarico) {
+        if (modalitaModifica) {
+            var regole = new CaposalaService();
+            if (regole.assente(piano, incarico.giorno(), incarico.servizio(), incarico.dipendenteId(), assenze)) {
+                return "Assente: da sostituire";
+            }
+            boolean nelTurno = piano.turni().stream()
+                    .filter(t -> t.inizio().toLocalDate().equals(incarico.giorno()) && t.servizio() == incarico.servizio())
+                    .flatMap(t -> t.assegnazioni().stream())
+                    .anyMatch(a -> a.dipendenteId() == incarico.dipendenteId());
+            if (!nelTurno) return "Non più nel turno: da sostituire";
+        }
+        return incarico.confermato() ? "Confermato" : "Da confermare";
     }
     @FXML private void onConfermaTutti() {
         if (!modalitaModifica || verificaInCorso) return;
@@ -103,7 +138,8 @@ public class CaposalaPianoController {
                     var giorno = turno.inizio().toLocalDate();
                     if (!dati.containsKey(giorno)) dati.put(giorno, lettura.leggi(giorno));
                 }
-                return new CaposalaService().confermaTutti(piano, dati);
+                assenze = letturaAssenze.leggi();
+                return new CaposalaService().confermaTutti(piano, dati, assenze);
             }
         };
         lavoro.setOnSucceeded(e -> {
@@ -135,7 +171,9 @@ public class CaposalaPianoController {
         occupato(true);
         var lavoro = new Task<List<Dipendente>>() {
             @Override protected List<Dipendente> call() throws Exception {
-                return new CaposalaService().candidati(piano, riga.giorno(), riga.servizio(), lettura.leggi(riga.giorno()));
+                assenze = letturaAssenze.leggi();
+                return new CaposalaService().candidati(piano, riga.giorno(), riga.servizio(),
+                        lettura.leggi(riga.giorno()), assenze);
             }
         };
         lavoro.setOnSucceeded(e -> {
@@ -161,7 +199,8 @@ public class CaposalaPianoController {
                 // Rilettura al clic: non confermiamo usando un contratto rimasto nel selettore.
                 var persona = lettura.leggi(riga.giorno()).stream()
                         .filter(d -> d.getId() == scelto.getId()).findFirst().orElse(null);
-                return new CaposalaService().assegna(piano, riga.giorno(), riga.servizio(), persona);
+                assenze = letturaAssenze.leggi();
+                return new CaposalaService().assegna(piano, riga.giorno(), riga.servizio(), persona, assenze);
             }
         };
         lavoro.setOnSucceeded(e -> {

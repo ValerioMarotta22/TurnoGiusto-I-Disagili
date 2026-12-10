@@ -6,6 +6,8 @@ import it.disagili.turnogiusto.model.AssegnazioneTurno;
 import it.disagili.turnogiusto.model.PianoSettimanale;
 import it.disagili.turnogiusto.model.Servizio;
 import it.disagili.turnogiusto.model.Turno;
+import it.disagili.turnogiusto.model.Assenza;
+import it.disagili.turnogiusto.model.TipoAssenza;
 import it.disagili.turnogiusto.model.Dipendente;
 import it.disagili.turnogiusto.model.Ruolo;
 import it.disagili.turnogiusto.model.TipoContratto;
@@ -20,8 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Requisiti contrattuali e presenza nel servizio US22, in memoria con date fisse.
- * Non servono MySQL o JavaFX: non stiamo ancora verificando il selettore
- * grafico o le assenze.
+ * Non servono MySQL o JavaFX: il selettore grafico è provato a parte.
  */
 class CaposalaServiceTest {
     private static final LocalDate INIZIO = LocalDate.of(2026, 12, 1);
@@ -57,6 +58,63 @@ class CaposalaServiceTest {
                 List.of(proposta.caposala().getFirst()));
         assertTrue(assertThrows(IllegalArgumentException.class,
                 () -> service.confermaTutti(incompleto, dati)).getMessage().contains("Cena: caposala da assegnare"));
+    }
+
+    @Test
+    void ferieMalattiaEPermessoEscludonoDaiSostitutiSoloSeSiSovrappongonoAlServizio() {
+        var piano = pianoConDueCamerieri();
+        var persone = List.of(cameriere(), cameriereConId(6));
+        for (TipoAssenza tipo : TipoAssenza.values()) {
+            var assenze = List.of(new Assenza(5, INIZIO.atTime(15, 0), INIZIO.atTime(17, 0), tipo, 1));
+            assertEquals(List.of(6), service.candidati(piano, INIZIO, Servizio.PRANZO, persone, assenze)
+                    .stream().map(Dipendente::getId).toList(), tipo.name());
+        }
+        // Fine esclusa: un'assenza che comincia quando il pranzo finisce non conta.
+        var dopo = List.of(new Assenza(5, INIZIO.atTime(16, 0), INIZIO.atTime(17, 0), TipoAssenza.PERMESSO, 1));
+        assertEquals(2, service.candidati(piano, INIZIO, Servizio.PRANZO, persone, dopo).size());
+        assertFalse(service.assente(piano, INIZIO, Servizio.PRANZO, 5, dopo));
+    }
+
+    @Test
+    void caposalaAssenteSegnalaLaMancanzaEProponeIFullTimeDelTurno() {
+        var piano = service.assegna(pianoConDueCamerieri(), INIZIO, Servizio.PRANZO, cameriere());
+        var persone = List.of(cameriere(), cameriereConId(6));
+        var malattia = new Assenza(5, INIZIO.atStartOfDay(), INIZIO.plusDays(1).atStartOfDay(),
+                TipoAssenza.MALATTIA, 1);
+
+        assertTrue(service.caposalaMancante(piano, INIZIO, Servizio.PRANZO, persone, List.of()).isEmpty());
+        String avviso = service.caposalaMancante(piano, INIZIO, Servizio.PRANZO, persone, List.of(malattia))
+                .orElseThrow();
+        assertTrue(avviso.startsWith("manca il caposala: Anna Rossi è assente."), avviso);
+        assertTrue(avviso.contains("Possono sostituirlo: Anna Rossi."), avviso); // il 6 ha lo stesso nome di prova
+
+        var soloLui = List.of(cameriere());
+        assertTrue(service.caposalaMancante(piano, INIZIO, Servizio.PRANZO, soloLui, List.of(malattia))
+                .orElseThrow().contains("Nessun cameriere full-time del turno può sostituirlo."));
+    }
+
+    @Test
+    void unaPersonaAssenteNonPuoEssereSceltaNeConfermata() {
+        var piano = pianoConDueCamerieri();
+        var ferie = List.of(new Assenza(5, INIZIO.atStartOfDay(), INIZIO.plusDays(1).atStartOfDay(),
+                TipoAssenza.FERIE, 1));
+        assertTrue(assertThrows(IllegalArgumentException.class,
+                () -> service.assegna(piano, INIZIO, Servizio.PRANZO, cameriere(), ferie))
+                .getMessage().contains("assente"));
+        var persone = List.of(cameriere(), cameriereConId(6));
+        var proposta = service.proponi(piano, Map.of(INIZIO, persone));
+        assertTrue(assertThrows(IllegalArgumentException.class,
+                () -> service.confermaTutti(proposta, Map.of(INIZIO, persone), ferie))
+                .getMessage().contains("caposala assente"));
+        assertTrue(service.assegna(piano, INIZIO, Servizio.PRANZO, cameriereConId(6), ferie)
+                .caposala().getFirst().confermato());
+    }
+
+    private static PianoSettimanale pianoConDueCamerieri() {
+        var inizio = INIZIO.atTime(11, 30);
+        var fine = INIZIO.atTime(16, 0);
+        return new PianoSettimanale(LocalDate.of(2026, 11, 30), List.of(new Turno(Servizio.PRANZO, Ruolo.CAMERIERE,
+                inizio, fine, 2, List.of(new AssegnazioneTurno(5, inizio, fine), new AssegnazioneTurno(6, inizio, fine)))));
     }
 
     @Test

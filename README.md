@@ -248,6 +248,10 @@ Non usare `docker compose down -v` per aggiornare dati da conservare.
 - Dopo l'integrazione con US06A la proposta e la conferma automatica dei caposala avvengono
   **dopo l'intera analisi di copertura**, incluso `piano = analisi.piano()`.
   Applicarle prima perderebbe gli incarichi sul piano ricostruito da Edoardo.
+- **Caposala assente (US22, criterio 3):** se la persona incaricata va in ferie, permesso o malattia,
+  oppure non è più nel turno, "Modifica piano" mostra l'avviso "manca il caposala" con i camerieri
+  full-time di quel turno che possono sostituirla. In "Visualizza caposala" la riga è in rosso e gli
+  assenti non si possono scegliere né confermare. L'avviso da solo non blocca il salvataggio.
 - Ogni `CertificatoMalattia` conserva il proprio `stato` e `notaCaposala`.
   Gli stati sono tre: `INVIATO`, `VALIDATO`, `RIFIUTATO` (la migrazione 14 ha tolto
   `DA_CORREGGERE` e `DA_VALIDARE`); la nota e facoltativa, massimo 2000 caratteri.
