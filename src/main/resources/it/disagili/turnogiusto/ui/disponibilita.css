@@ -26,6 +26,25 @@
 .dettagli-copertura { -fx-text-fill: #9c2424; -fx-padding: 8; }
 .table-cell { -fx-padding: 10; -fx-alignment: CENTER-LEFT; }
 .list-cell { -fx-padding: 10; }
+/* US06B: evidenzia gli avvisi nella loro posizione, solo quando presenti. */
+.list-view.avvisi-vincoli:con-avvisi {
+    -fx-background-color: #fff1f0;
+    -fx-background-insets: 0;
+    -fx-border-color: #b42318;
+    -fx-border-width: 2;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+.list-view.avvisi-vincoli:con-avvisi .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #8f1d18;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.list-view.avvisi-vincoli:con-avvisi .list-cell:filled:selected {
+    -fx-background-color: #fbd0cc;
+    -fx-text-fill: #8f1d18;
+}
 /* Stato delle richieste nella pagina del dipendente; testo leggibile anche sulla riga selezionata. */
 .table-cell.richiesta-in-attesa { -fx-background-color: #fff3bf; -fx-text-fill: #705300; -fx-font-weight: bold; }
 .table-cell.richiesta-rifiutata { -fx-background-color: #f8d7da; -fx-text-fill: #842029; -fx-font-weight: bold; }

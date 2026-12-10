@@ -98,7 +98,7 @@
     <!-- AVVISI: regole di US07 (11 ore di riposo, monte ore, riposo settimanale) e posti del fabbisogno
          rimasti scoperti. Le assenze bloccano il salvataggio, gli altri avvisi no. -->
     <Label text="Avvisi: regole e fabbisogno" styleClass="sottotitolo"/>
-    <ListView fx:id="violazioni" prefHeight="130" minHeight="90">
+    <ListView fx:id="violazioni" prefHeight="130" minHeight="90" styleClass="avvisi-vincoli">
         <placeholder>
             <Label text="Nessun avviso da mostrare."/>
         </placeholder>
