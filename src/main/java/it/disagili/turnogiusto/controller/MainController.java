@@ -80,6 +80,7 @@ public class MainController {
     @FXML private Menu menuAccount;
     @FXML private MenuItem voceGenera;
     @FXML private MenuItem voceModifica;
+    @FXML private MenuItem voceSostituzioni;
     @FXML private MenuItem voceConfronto;
     @FXML private MenuItem voceUtente;
 
@@ -114,6 +115,9 @@ public class MainController {
         }
         if (!consentita(Funzione.MODIFICA_PIANO)) {
             menuTurni.getItems().remove(voceModifica);
+        }
+        if (!consentita(Funzione.SOSTITUZIONI)) {
+            menuTurni.getItems().remove(voceSostituzioni);
         }
         if (!consentita(Funzione.CONFRONTO_EQUITA)) {
             menuTurni.getItems().remove(voceConfronto);
@@ -225,6 +229,13 @@ public class MainController {
     private void apriModificaPiano() {
         if (richiedi(Funzione.MODIFICA_PIANO)) {
             caricaSchermata("ui/modifica-piano-view.fxml");
+        }
+    }
+
+    @FXML
+    private void apriSostituzioni() {
+        if (richiedi(Funzione.SOSTITUZIONI)) {
+            caricaSchermata("ui/sostituzioni-view.fxml");
         }
     }
 

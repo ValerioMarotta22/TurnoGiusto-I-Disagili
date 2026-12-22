@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox spacing="10" stylesheets="@disponibilita.css" styleClass="pagina"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="it.disagili.turnogiusto.ui.SostituzioniController">
+    <padding><Insets top="18" right="20" bottom="18" left="20"/></padding>
+    <Label text="Sostituzioni" styleClass="titolo"/>
+    <Label text="Seleziona un giorno per caricare la settimana. Puoi sostituire un assente o gestire un imprevisto prima dell'inizio del turno."
+           wrapText="true" styleClass="nota"/>
+    <FlowPane hgap="12" vgap="6" alignment="CENTER_LEFT">
+        <Label text="Settimana del"/>
+        <DatePicker fx:id="data" editable="false" accessibleText="Un giorno della settimana"/>
+        <Button fx:id="carica" text="Carica piano" onAction="#onCarica"/>
+        <Label fx:id="periodo" styleClass="sottotitolo"/>
+    </FlowPane>
+    <TableView fx:id="tabellaSostituzioni" minHeight="120" prefHeight="230" VBox.vgrow="ALWAYS"
+               accessibleText="Assegnazioni da sostituire">
+        <placeholder><Label text="Nessuna assegnazione da mostrare"/></placeholder>
+    </TableView>
+    <HBox spacing="12" alignment="CENTER_LEFT">
+        <Button fx:id="cerca" text="Trova sostituto" onAction="#onCerca"/>
+        <Label text="La ricerca privilegia chi rientra nelle ore di contratto e poi chi richiede meno straordinario."
+               wrapText="true" styleClass="nota"/>
+    </HBox>
+    <VBox spacing="7" style="-fx-background-color: white; -fx-padding: 12; -fx-background-radius: 6;">
+        <Label fx:id="dettaglio" text="Seleziona la persona da sostituire." wrapText="true" styleClass="sottotitolo"/>
+        <Label fx:id="ore" wrapText="true"/>
+        <CheckBox fx:id="autorizza" visible="false" managed="false" wrapText="true"
+                  style="-fx-text-fill: #8a4300; -fx-font-weight: bold;"/>
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <Button fx:id="assegna" text="Assegna e salva" onAction="#onAssegna" styleClass="principale"/>
+            <Button fx:id="annulla" text="Annulla proposta" onAction="#onAnnulla"/>
+        </HBox>
+    </VBox>
+    <Label fx:id="messaggio" maxWidth="Infinity" wrapText="true" styleClass="stato"/>
+</VBox>
