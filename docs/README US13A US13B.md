@@ -3,9 +3,22 @@
 **Edoardo · 8 + 5 punti**
 Il titolare può coprire un'assenza o un imprevisto su un piano già salvato. Il programma sceglie il sostituto e mostra come cambierà la sua settimana. La ricerca lascia invariato il piano fino alla conferma.
 
-## Preparare il database
+## Avvio con Docker Desktop e IntelliJ IDEA
 
-Con JDK 21 e Docker Desktop, apri PowerShell nella cartella del progetto.
+1. In Docker Desktop avvia il servizio **db** del progetto TurnoGiusto e attendi che sia pronto. Se il container è già presente, usa quello. Il progetto usa MySQL 8.4 in Docker.
+2. In IntelliJ apri il progetto Maven del branch e seleziona il JDK 21. Il modulo si chiama `turnogiusto`. Dopo l'importazione Maven, scegli una delle configurazioni in **Run**.
+
+| Configurazione | Risultato |
+|---|---|
+| **TurnoGiusto US13** | Avvia JavaFX tramite `Launcher` e mostra la schermata di accesso. |
+| **Test US13A US13B** | Esegue le 21 prove dedicate e le 18 prove di menu e autorizzazioni. |
+| **Tutti i test (JUnit)** | Esegue l'intero pacchetto del progetto. |
+
+Le configurazioni partono dalla cartella del progetto. Il file personale `.env` deve indicare la porta pubblicata da Docker Desktop, ad esempio `MYSQL_PORT=3307` per `127.0.0.1:3307 → 3306`. Le variabili d'ambiente di IntelliJ hanno precedenza sul file. Se il PC ha anche un server MySQL locale, controlla la porta prima di avviare i test.
+
+## Prima installazione o aggiornamento del volume Docker
+
+Se manca il container, avvialo dal terminale di IntelliJ nella cartella del progetto.
 
 ```powershell
 docker compose up -d --wait
@@ -22,7 +35,7 @@ La 15 crea una sola tabella se manca. Si può ripetere sullo stesso volume e con
 
 ## Prova dall'interfaccia
 
-1. Avvia `.\mvnw.cmd javafx:run` e accedi come **titolare**. Con i dati di prova usa `titolare` e `titolare123`.
+1. Avvia **TurnoGiusto US13** in IntelliJ e accedi come **titolare**. Con i dati di prova usa `titolare` e `titolare123`.
 2. Da **Turni → Genera piano settimanale** genera e salva una settimana futura. Per simulare un'assenza puoi anche approvare ferie o permessi dopo aver salvato il piano.
 3. Apri **Turni → Sostituzioni**, scegli un giorno della settimana e premi **Carica piano**. Compaiono le assegnazioni che devono ancora iniziare. Le assenze registrate appaiono per prime, in rosso. Se l'imprevisto è appena avvenuto, puoi selezionare anche una persona *In programma*.
 4. Seleziona l'assegnazione e premi **Trova sostituto**. Leggi il nome proposto, il monte ore di contratto e i minuti previsti prima e dopo il cambio.
@@ -76,7 +89,9 @@ Alla conferma il service blocca il piano della settimana e ricalcola la proposta
 
 ## Test
 
-Esegui le prove dopo la preparazione del database. I test MySQL creano e rimuovono i propri dati. Riservano la settimana del 1° gennaio 2001 con un inserimento che fallisce se il piano esiste già.
+Esegui **Test US13A US13B** dopo la preparazione del database. I test MySQL delle sostituzioni creano e rimuovono i propri dati. Riservano la settimana del 1° gennaio 2001 con un inserimento che fallisce se il piano esiste già.
+
+Per ripetere le verifiche dal terminale di IntelliJ con il Maven Wrapper del progetto usa i comandi seguenti.
 
 ```powershell
 .\mvnw.cmd "-Dtest=PropostaSostituzioneTest,SostituzioneServiceTest,SostituzioneDatabaseTest,SostituzioniControllerTest,AutorizzazioniTest,MainControllerPermessiTest" test
