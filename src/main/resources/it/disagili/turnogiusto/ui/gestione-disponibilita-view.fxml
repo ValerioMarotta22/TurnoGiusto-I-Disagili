@@ -14,11 +14,11 @@
 
     <Label text="Le disponibilità settimanali" styleClass="titolo"/>
     <Label text="Inserisci le fasce che si ripetono ogni settimana. Salva per comunicarle al titolare." wrapText="true"/>
-    <HBox spacing="12" alignment="CENTER_LEFT">
+    <FlowPane hgap="12" vgap="6" alignment="CENTER_LEFT">
         <Label text="Dipendente part-time"/>
         <ComboBox fx:id="dipendenteCombo" promptText="Seleziona un dipendente" prefWidth="330"/>
         <Button fx:id="aggiornaDipendentiButton" text="Aggiorna dipendenti" onAction="#caricaDipendenti"/>
-    </HBox>
+    </FlowPane>
     <VBox fx:id="editor" spacing="12" VBox.vgrow="ALWAYS">
         <Separator/>
         <HBox spacing="16" alignment="BOTTOM_LEFT">
@@ -34,12 +34,11 @@
         </HBox>
         <Label text="Fasce del dipendente — seleziona una riga per modificarla" styleClass="sottotitolo"/>
         <ListView fx:id="elencoFinestre" VBox.vgrow="ALWAYS" prefHeight="220"/>
-        <HBox spacing="10">
+        <FlowPane hgap="10" vgap="6">
             <Button fx:id="rimuoviButton" text="Rimuovi fascia selezionata" onAction="#onRimuovi"/>
-            <Pane HBox.hgrow="ALWAYS"/>
             <Button fx:id="ricaricaButton" text="Ricarica / annulla modifiche" onAction="#onRicarica"/>
             <Button fx:id="salvaButton" text="Salva disponibilità" onAction="#onSalva" styleClass="principale"/>
-        </HBox>
+        </FlowPane>
     </VBox>
     <Label fx:id="messaggio" text="Seleziona un dipendente per iniziare." wrapText="true" minHeight="42" styleClass="stato"/>
 </VBox>

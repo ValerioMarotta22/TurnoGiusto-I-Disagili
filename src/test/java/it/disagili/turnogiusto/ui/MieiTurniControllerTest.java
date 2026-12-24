@@ -14,6 +14,7 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -35,6 +36,18 @@ class MieiTurniControllerTest {
     private static final Utente ANNA = new Utente(3, "anna.gialli", TipoUtente.DIPENDENTE, 5, "Anna Gialli", false);
     private static final Utente TITOLARE = new Utente(1, "titolare", TipoUtente.TITOLARE, null, "Titolare", false);
 
+    // Ogni prova ha i propri appunti. Nessun test deve modificare il testo copiato dall'utente.
+    private static class AppuntiDiProva implements MieiTurniController.Appunti {
+        private String testo;
+
+        @Override public boolean scrivi(String valore) {
+            testo = valore;
+            return true;
+        }
+
+        @Override public String leggi() { return testo; }
+    }
+
     @Test
     void codiciDiServiziDiversiRestanoNelleRigheGiusteEUnaRispostaVecchiaVieneIgnorata() throws Exception {
         var sabato = cenaDelSabato();
@@ -53,7 +66,8 @@ class MieiTurniControllerTest {
                         String.format("%032d",giorno.getDayOfMonth()),5,giorno,s);
             }
         };
-        var controller = new MieiTurniController(turni,ANNA,gestione,lavori::add);
+        var appunti = new AppuntiDiProva();
+        var controller = new MieiTurniController(turni,ANNA,gestione,lavori::add,appunti);
         Parent radice = suJavaFx(() -> {
             var loader = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/ui/miei-turni-view.fxml"));
             loader.setControllerFactory(t -> controller);
@@ -73,7 +87,8 @@ class MieiTurniControllerTest {
                 String atteso = String.format("%032d",turno.inizio().getDayOfMonth());
                 assertEquals(atteso,campo.getText());
                 ((Button)riga.lookup(".copia-codice-riga")).fire();
-                assertEquals(atteso,javafx.scene.input.Clipboard.getSystemClipboard().getString());
+                assertEquals(atteso, appunti.leggi());
+                assertTrue(((Label) radice.lookup("#messaggio")).getText().contains("Codice copiato"));
             }
             assertEquals(2,radice.lookupAll(".codice-servizio-riga").size());
             // Una lettura avviata prima di aggiornare la settimana non deve rimettere vecchi codici.
@@ -106,7 +121,8 @@ class MieiTurniControllerTest {
                 return new it.disagili.turnogiusto.model.AccessoServizioCaposala("ABC123", 5, giorno, servizio);
             }
         };
-        var controller = new MieiTurniController(turni, ANNA, gestione, lavori::add);
+        var appunti = new AppuntiDiProva();
+        var controller = new MieiTurniController(turni, ANNA, gestione, lavori::add, appunti);
         var radice = suJavaFx(() -> {
             var loader = new FXMLLoader(getClass().getResource("/it/disagili/turnogiusto/ui/miei-turni-view.fxml"));
             loader.setControllerFactory(tipo -> controller);
@@ -123,7 +139,7 @@ class MieiTurniControllerTest {
             assertNull(radice.lookup("#codiceCaposala")); // La vecchia barra comune e stata rimossa.
             assertEquals("ABC123", ((javafx.scene.control.TextField) radice.lookup(".codice-servizio-riga")).getText());
             ((Button) radice.lookup(".copia-codice-riga")).fire();
-            assertEquals("ABC123", javafx.scene.input.Clipboard.getSystemClipboard().getString());
+            assertEquals("ABC123", appunti.leggi());
             ((Button) radice.lookup("#mostra")).fire();
             radice.layout();
             assertNull(radice.lookup(".codice-servizio-riga"));
@@ -134,6 +150,66 @@ class MieiTurniControllerTest {
         lavori.removeFirst().run(); suJavaFx(() -> null);
         assertTrue(testo(radice, "messaggio").contains("terminato"));
         assertTrue(suJavaFx(() -> { radice.layout(); return radice.lookup(".copia-codice-riga") == null; }));
+    }
+
+    @Test
+    void seLaCopiaNonEVerificabileSelezionaIlCodiceEPoiPermetteDiRiprovare() throws Exception {
+        var turni = new ServiceFinto();
+        turni.risposta = new MieiTurniService.Settimana(true, List.of(cenaDelSabato()), Duration.ofHours(6),
+                List.of(new MieiTurniService.CaposalaServizio(INIZIO.toLocalDate(), Servizio.CENA, 5, "Anna", true)));
+        var gestione = new it.disagili.turnogiusto.service.GestioneCaposalaService() {
+            @Override public it.disagili.turnogiusto.model.AccessoServizioCaposala ottieniCodice(
+                    Utente u, LocalDate giorno, Servizio servizio) {
+                return new it.disagili.turnogiusto.model.AccessoServizioCaposala("ABC123", 5, giorno, servizio);
+            }
+        };
+        enum Stato { RIFIUTATI, VUOTI, CAMBIATI, BLOCCATI, DISPONIBILI }
+        var appunti = new AppuntiDiProva() {
+            Stato stato;
+            @Override public boolean scrivi(String testo) {
+                return stato != Stato.RIFIUTATI && super.scrivi(testo);
+            }
+            @Override public String leggi() {
+                return switch (stato) {
+                    case RIFIUTATI -> throw new AssertionError("Scrittura rifiutata, non si deve leggere");
+                    case VUOTI -> null;
+                    case CAMBIATI -> "Altro testo";
+                    case BLOCCATI -> throw new IllegalStateException("Appunti occupati");
+                    case DISPONIBILI -> super.leggi();
+                };
+            }
+        };
+        var controller = new MieiTurniController(turni, ANNA, gestione, Runnable::run, appunti);
+        Parent radice = suJavaFx(() -> {
+            var loader = new FXMLLoader(getClass().getResource("miei-turni-view.fxml"));
+            loader.setControllerFactory(t -> controller);
+            Parent vista = loader.load();
+            new javafx.scene.Scene(vista, 1150, 700);
+            vista.applyCss();
+            vista.layout();
+            controller.mostraCodice(cenaDelSabato());
+            return vista;
+        });
+        suJavaFx(() -> {
+            radice.layout();
+            var campo = (TextField) radice.lookup(".codice-servizio-riga");
+            var copia = (Button) radice.lookup(".copia-codice-riga");
+            var esito = (Label) radice.lookup("#messaggio");
+            for (Stato stato : List.of(Stato.RIFIUTATI, Stato.VUOTI, Stato.CAMBIATI, Stato.BLOCCATI)) {
+                appunti.stato = stato;
+                campo.deselect();
+                copia.fire();
+                assertTrue(esito.getText().startsWith("Copia non verificata"));
+                assertTrue(esito.getStyleClass().contains("errore"));
+                assertEquals("ABC123", campo.getSelectedText());
+            }
+            appunti.stato = Stato.DISPONIBILI;
+            copia.fire();
+            assertEquals("ABC123", appunti.leggi());
+            assertTrue(esito.getText().startsWith("Codice copiato"));
+            assertFalse(esito.getStyleClass().contains("errore"));
+            return null;
+        });
     }
 
     @Test

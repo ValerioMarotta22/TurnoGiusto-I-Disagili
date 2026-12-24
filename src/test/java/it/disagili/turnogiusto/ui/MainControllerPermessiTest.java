@@ -133,10 +133,19 @@ class MainControllerPermessiTest {
         apriComplessivamente(TITOLARE);
 
         assertEquals(List.of("Dipendenti", "Disponibilità", "Fabbisogno", "Turni", "Richieste ferie e permessi", "Certificati medici", "Account"), menu());
-        // Il titolare può anche gestire gli scambi che coinvolgono un caposala.
-        int voci = suJavaFx(() -> ((MenuBar) radice.getTop()).getMenus().stream()
-                .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow().getItems().size());
-        assertEquals(4, voci);
+        suJavaFx(() -> {
+            var turni = ((MenuBar) radice.getTop()).getMenus().stream()
+                    .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow();
+            assertEquals(5, turni.getItems().size());
+            assertTrue(turni.getItems().stream().anyMatch(v -> "Scambi con caposala".equals(v.getText())));
+            turni.getItems().stream().filter(v -> "Sostituzioni".equals(v.getText()))
+                    .findFirst().orElseThrow().fire();
+            // Il contenuto scorrevole viene montato quando JavaFX applica lo stile alla scena.
+            new javafx.scene.Scene(radice, 1000, 700);
+            radice.applyCss();
+            assertNotNull(radice.lookup("#tabellaSostituzioni"));
+            return null;
+        });
     }
 
     @Test
@@ -173,7 +182,7 @@ class MainControllerPermessiTest {
 
             for (String gestore : List.of("apriGenerazioneTurni", "apriModificaPiano", "apriDipendenti",
                     "apriFabbisogno", "apriDisponibilita", "apriConfrontoEquita", "apriValutazioneRichieste",
-                    "apriValidazioneCertificati", "apriScambiCaposala")) {
+                    "apriValidazioneCertificati", "apriScambiCaposala", "apriSostituzioni")) {
                 assertEquals("Non hai i permessi per aprire questa sezione.", provaAdAprire(gestore), gestore);
             }
         }

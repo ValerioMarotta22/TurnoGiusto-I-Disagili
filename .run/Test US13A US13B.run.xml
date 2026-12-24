@@ -1,0 +1,18 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Test US13A US13B" type="JUnit" factoryName="JUnit">
+    <module name="turnogiusto" />
+    <option name="TEST_OBJECT" value="pattern" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <patterns>
+      <pattern testClass="it.disagili.turnogiusto.model.PropostaSostituzioneTest" />
+      <pattern testClass="it.disagili.turnogiusto.service.SostituzioneServiceTest" />
+      <pattern testClass="it.disagili.turnogiusto.service.SostituzioneDatabaseTest" />
+      <pattern testClass="it.disagili.turnogiusto.ui.SostituzioniControllerTest" />
+      <pattern testClass="it.disagili.turnogiusto.service.AutorizzazioniTest" />
+      <pattern testClass="it.disagili.turnogiusto.ui.MainControllerPermessiTest" />
+    </patterns>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

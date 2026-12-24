@@ -59,8 +59,11 @@ for caso in edoardo antonio parziale vecchio nuovo; do
             VALUES (1,1,'2026-12-01','CENA','Nota da conservare','2026-12-01 12:00:00');"
     fi
     sh aggiorna-schema.sh > "$caso-primo.log"
-    [ "$(sql -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')" = 19 ]
+    # Il conteggio comprende entrambe le tabelle dello sprint e futura_us del test.
+    [ "$(sql -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')" = 20 ]
     sql -e 'SELECT stato, responsabile_id, avvisi_confermati FROM richiesta_scambio LIMIT 0'
+    # La tabella US13 fa parte di init e resta indipendente da aggiorna-schema.sh.
+    [ "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='sostituzione_turno'")" = 1 ]
     [ "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='codice_servizio_caposala'")" = 1 ]
     if [ "$caso" = nuovo ]; then
         [ "$(sql -e 'SELECT codice FROM codice_servizio_caposala WHERE dipendente_id=1')" = 0123456789ABCDEF0123456789ABCDEF ]

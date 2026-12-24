@@ -100,7 +100,7 @@ public class GestioneScambiController {
             pannello.setDisable(false);
             var causa = task.getException();
             messaggio.setText(esito + " " + (causa instanceof java.sql.SQLException
-                    ? "Lettura non riuscita. Verifica la connessione e la migrazione 15." : causa.getMessage()));
+                    ? "Lettura non riuscita. Verifica la connessione e la migrazione 16." : causa.getMessage()));
         });
         Thread.startVirtualThread(task);
     }
