@@ -11,6 +11,9 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.util.converter.LocalDateStringConverter;
 
 import java.sql.SQLException;
@@ -75,6 +78,25 @@ public class MieiTurniController {
     private boolean codiceInCorso;
     private boolean controllaSessione;
 
+    // JavaFX può accettare la scrittura anche se gli appunti di sistema non sono leggibili.
+    // Le due operazioni separate permettono di provare anche questa condizione.
+    interface Appunti {
+        boolean scrivi(String testo);
+        String leggi();
+    }
+
+    private Appunti appunti = new Appunti() {
+        @Override public boolean scrivi(String testo) {
+            var contenuto = new ClipboardContent();
+            contenuto.putString(testo);
+            return Clipboard.getSystemClipboard().setContent(contenuto);
+        }
+
+        @Override public String leggi() {
+            return Clipboard.getSystemClipboard().getString();
+        }
+    };
+
     // Uso normale: il dipendente e' quello collegato in questo momento.
     public MieiTurniController() {
         this(new MieiTurniService(), SessioneUtente.corrente().orElse(null));
@@ -93,6 +115,13 @@ public class MieiTurniController {
         this(servizio, utente);
         gestioneCaposala = gestione;
         esecutoreCodice = esecutore;
+    }
+
+    MieiTurniController(MieiTurniService servizio, Utente utente,
+                        it.disagili.turnogiusto.service.GestioneCaposalaService gestione,
+                        java.util.concurrent.Executor esecutore, Appunti appunti) {
+        this(servizio, utente, gestione, esecutore);
+        this.appunti = appunti;
     }
 
     /** Il repository ricontrolla identita, incarico e fine effettiva del servizio. */
@@ -141,14 +170,24 @@ public class MieiTurniController {
         }
     }
 
-    private void copiaCodice(ServizioCodice servizio) {
+    private void copiaCodice(ServizioCodice servizio, TextField campo) {
         if (controllaSessione && !java.util.Objects.equals(utente, SessioneUtente.corrente().orElse(null))) return;
         String codice = codici.get(servizio);
         if (codice == null) return;
-        var contenuto = new javafx.scene.input.ClipboardContent();
-        contenuto.putString(codice);
-        javafx.scene.input.Clipboard.getSystemClipboard().setContent(contenuto);
-        info("Codice copiato per " + servizio.servizio() + " del " + servizio.giorno().format(DATA) + ".");
+        boolean verificato;
+        try {
+            verificato = appunti.scrivi(codice) && codice.equals(appunti.leggi());
+        } catch (RuntimeException indisponibili) {
+            // Il sistema può negare l'accesso. Non riportiamo dati degli appunti nel messaggio.
+            verificato = false;
+        }
+        if (verificato) {
+            info("Codice copiato per " + servizio.servizio() + " del " + servizio.giorno().format(DATA) + ".");
+        } else {
+            campo.requestFocus();
+            campo.selectAll();
+            errore("Copia non verificata. Usa il comando Copia sul testo selezionato o riprova.");
+        }
     }
 
     @FXML
@@ -187,7 +226,7 @@ public class MieiTurniController {
                         mostraCodice.setOnAction(e -> MieiTurniController.this.mostraCodice(turno));
                         contenitore.getChildren().add(mostraCodice);
                     } else {
-                        var campo = new javafx.scene.control.TextField(codice);
+                        var campo = new TextField(codice);
                         campo.setEditable(false);
                         campo.setAccessibleText("Codice per " + chiave.servizio() + " del " + chiave.giorno().format(DATA));
                         campo.getStyleClass().add("codice-servizio-riga");
@@ -196,7 +235,7 @@ public class MieiTurniController {
                         Button copia = new Button("Copia");
                         copia.getStyleClass().add("copia-codice-riga");
                         copia.setAccessibleText("Copia " + campo.getAccessibleText());
-                        copia.setOnAction(e -> copiaCodice(chiave));
+                        copia.setOnAction(e -> copiaCodice(chiave, campo));
                         var riga = new javafx.scene.layout.HBox(6, campo, copia);
                         riga.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
                         javafx.scene.layout.HBox.setHgrow(campo, javafx.scene.layout.Priority.ALWAYS);
