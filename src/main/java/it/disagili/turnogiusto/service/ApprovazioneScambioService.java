@@ -14,6 +14,9 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import it.disagili.turnogiusto.model.AccessoServizioCaposala;
+import it.disagili.turnogiusto.repository.GestioneCaposalaRepository;
+import java.sql.Connection;
 
 import java.time.LocalDateTime;
 import java.time.Clock;
@@ -28,6 +31,11 @@ import java.util.Objects;
 public class ApprovazioneScambioService {
 
     private final VerificaScambioService verificaScambioService;
+
+    // Riutilizziamo US23 per verificare il codice
+    // e l'incarico attuale del caposala.
+    private final GestioneCaposalaRepository caposalaRepository = new GestioneCaposalaRepository();
+
 
     public ApprovazioneScambioService() {
         this(new VerificaScambioService());
@@ -247,6 +255,222 @@ public class ApprovazioneScambioService {
         // Scambio ordinario tra dipendenti.
         return StatoScambio.IN_ATTESA_CAPOSALA;
     }
+    /**
+     * Verifica che la richiesta appartenga al servizio
+     * per il quale il caposala ha ottenuto l'accesso.
+     *
+     * L'accesso deve essere stato precedentemente
+     * verificato attraverso la US23.
+     */
+    boolean appartieneAlServizio(
+            RichiestaScambio richiesta,
+            AccessoServizioCaposala accesso
+    ) {
+
+        Objects.requireNonNull(richiesta,
+                "La richiesta di scambio è obbligatoria.");
+
+        Objects.requireNonNull(accesso,
+                "L'accesso del caposala è obbligatorio.");
+
+        // Escludiamo le richieste già concluse
+        // e quelle riservate al titolare.
+        if (!richiesta.daValutareCaposala()) {
+            return false;
+        }
+
+        // Il responsabile competente è il caposala
+        // del turno originale del richiedente.
+        RiferimentoTurno turno =
+                richiesta.turnoRichiedente();
+
+        // Controlliamo il giorno del servizio.
+        boolean stessoGiorno =
+                turno.inizio().toLocalDate()
+                        .equals(accesso.giorno());
+
+        // Distinguiamo il pranzo dalla cena.
+        boolean stessoServizio =
+                turno.servizio() == accesso.servizio();
+
+        return stessoGiorno && stessoServizio;
+    }
+
+    /** Scarta gli accessi impossibili prima di aprire la connessione. */
+    private static void verificaCredenzialiCaposala(Utente utente, String codice) {
+        // Il titolare dispone di una gestione separata.
+        if (utente == null || utente.isTitolare()) {
+
+            throw new SecurityException(
+                    "Accesso riservato al caposala."
+            );
+        }
+
+        // Il codice deve essere presente.
+        if (codice == null || codice.isBlank()) {
+
+            throw new IllegalArgumentException(
+                    "Inserisci il codice del servizio."
+            );
+        }
+
+    }
+
+    // US23 controlla l'identità, l'incarico confermato, la presenza e la scadenza.
+    private AccessoServizioCaposala verificaAccessoCaposala(
+            Connection connessione, Utente utente, String codice
+    ) throws SQLException {
+        Objects.requireNonNull(connessione, "La connessione è obbligatoria.");
+        return caposalaRepository.trovaAccesso(
+                connessione,
+                codice.strip(),
+                utente.dipendenteId()
+        ).filter(a -> a.dipendenteId() == utente.dipendenteId()
+                && a.codice().equals(codice.strip())).orElseThrow(() -> new SecurityException(
+                "Codice non valido oppure incarico scaduto."
+        ));
+    }
+
+    /** Il controller passa l'utente di sessione e il codice, mai il giorno scelto a mano. */
+    public List<Voce> inAttesaCaposala(Utente utente, String codice) throws SQLException {
+        verificaCredenzialiCaposala(utente, codice);
+        return repository.transazione(c -> {
+            var accesso = verificaAccessoCaposala(c, utente, codice);
+            return repository.inAttesaCaposala(c, accesso, LocalDateTime.now(orologio)).stream()
+                    .filter(v -> appartieneAlServizio(v.richiesta(), accesso))
+                    .filter(v -> v.richiesta().richiedenteId() != accesso.dipendenteId()
+                            && v.richiesta().destinatarioId() != accesso.dipendenteId())
+                    .toList();
+        });
+    }
+
+    /** Riaprire una voce richiede un nuovo controllo, anche se prima figurava in elenco. */
+    public Voce dettaglioCaposala(Utente utente, String codice, int id) throws SQLException {
+        return inAttesaCaposala(utente, codice).stream()
+                .filter(v -> Objects.equals(v.richiesta().id(), id))
+                .findFirst().orElseThrow(() -> new SecurityException("Richiesta non disponibile per questo servizio."));
+    }
+
+    /**
+     * Rilegge accesso e richiesta sulla connessione della decisione.
+     * Il controllo fatto all'apertura della schermata può essere ormai superato.
+     */
+    private Dati caricaScambioAutorizzato(Connection connessione, AccessoServizioCaposala accesso,
+                                           int richiestaId) throws SQLException {
+        var dati = repository.caricaCaposala(connessione, richiestaId);
+        var richiesta = dati.richiesta();
+
+        // Il codice vale solo per il servizio del richiedente. Il responsabile
+        // non può decidere su una richiesta in cui compare come partecipante.
+        if (!appartieneAlServizio(richiesta, accesso)
+                || richiesta.richiedenteId() == accesso.dipendenteId()
+                || richiesta.destinatarioId() == accesso.dipendenteId()) {
+            throw new SecurityException("Non puoi valutare questo scambio.");
+        }
+
+        // US06B o US13 potrebbero aver cambiato le assegnazioni dopo l'invio.
+        // Se uno dei partecipanti è diventato caposala, deve decidere il titolare.
+        if (determinaResponsabile(dati.piano(), richiesta) != StatoScambio.IN_ATTESA_CAPOSALA) {
+            throw new IllegalStateException("Lo scambio richiede la valutazione del titolare.");
+        }
+        return dati;
+    }
+
+    /**
+     * La schermata usa i due turni della richiesta e gli avvisi. Conserviamo il piano
+     * simulato internamente per accorgerci di modifiche avvenute prima del clic finale.
+     */
+    public static final class AnteprimaCaposala {
+        private final int accountId;
+        private final Anteprima verifica;
+
+        private AnteprimaCaposala(int accountId, Anteprima verifica) {
+            this.accountId = accountId;
+            this.verifica = verifica;
+        }
+
+        public RichiestaScambio richiesta() { return verifica.richiesta(); }
+        public List<String> avvisi() { return verifica.avvisi(); }
+    }
+
+    @FunctionalInterface
+    private interface OperazioneScambio<T> {
+        T esegui(Connection c, Dati dati) throws SQLException;
+    }
+
+    // Se il piano è cambiato salviamo solo la chiusura o il cambio di coda.
+    // L'avviso va sollevato DOPO il commit, altrimenti il rollback lo annullerebbe.
+    private <T> T conScambio(Utente utente, String codice, int id, OperazioneScambio<T> operazione)
+            throws SQLException {
+        record Risposta<V>(V valore, StatoScambio modifica) {}
+        Risposta<T> risposta = repository.transazione(c -> {
+            var accesso = codice == null ? null : verificaAccessoCaposala(c, utente, codice);
+            var modifica = repository.aggiornaStato(c, LocalDateTime.now(orologio), id, accesso);
+            if (modifica != null) return new Risposta<T>(null, modifica);
+            var dati = accesso == null ? repository.carica(c, id) : caricaScambioAutorizzato(c, accesso, id);
+            return new Risposta<>(operazione.esegui(c, dati), null);
+        });
+        if (risposta.modifica() != null) {
+            throw new IllegalStateException(switch (risposta.modifica()) {
+                case SCADUTO -> "Scambio scaduto. Uno dei turni è già iniziato.";
+                case ANNULLATO -> "Scambio annullato. Le assegnazioni del piano sono cambiate.";
+                default -> "È cambiato il responsabile dello scambio. Aggiorna l’elenco.";
+            });
+        }
+        return risposta.valore();
+    }
+
+    /** Simula entrambe le sostituzioni senza applicarle al piano. */
+    public AnteprimaCaposala apriCaposala(Utente utente, String codice, int richiestaId) throws SQLException {
+        verificaCredenzialiCaposala(utente, codice);
+        return conScambio(utente, codice, richiestaId,
+                (c, dati) -> new AnteprimaCaposala(utente.id(), simulaConAvvisi(dati)));
+    }
+
+    /** Autorizzazione, verifica US07, scambio ed esito condividono la stessa connessione. */
+    public void approvaCaposala(Utente utente, String codice, AnteprimaCaposala vista,
+                               boolean confermaAvvisi) throws SQLException {
+        verificaCredenzialiCaposala(utente, codice);
+        Objects.requireNonNull(vista, "Apri lo scambio prima di approvarlo.");
+        if (vista.accountId != utente.id()) {
+            throw new SecurityException("Riapri lo scambio con il tuo account.");
+        }
+        conScambio(utente, codice, vista.richiesta().id(), (c, dati) -> {
+            // Una conferma riguarda solo gli avvisi che il caposala ha potuto leggere.
+            var attuale = simulaConAvvisi(dati);
+            if (!attuale.equals(vista.verifica)) {
+                throw new IllegalStateException("Piano, richiesta o avvisi cambiati. Riapri lo scambio.");
+            }
+            var esito = preparaApprovazione(dati.richiesta(), utente.id(),
+                    oraPrimaDeiTurni(dati.richiesta()), attuale.avvisi(), confermaAvvisi);
+
+            // Gli incarichi rimangono invariati. Se una scrittura fallisce,
+            // repository.transazione annulla anche le altre operazioni.
+            repository.aggiornaPiano(c, dati.piano(), attuale.simulato(), esito);
+            repository.decidiCaposala(c, esito, attuale.avvisi());
+            return null;
+        });
+    }
+
+    /** Registra il rifiuto motivato senza modificare turni o incarichi. */
+    public void rifiutaCaposala(Utente utente, String codice, RichiestaScambio vista,
+                               String motivazione) throws SQLException {
+        Objects.requireNonNull(vista, "La richiesta è obbligatoria.");
+        if (vista.id() == null) throw new IllegalArgumentException("La richiesta non è ancora salvata.");
+
+        verificaCredenzialiCaposala(utente, codice);
+        conScambio(utente, codice, vista.id(), (connessione, dati) -> {
+            if (!vista.equals(dati.richiesta())) {
+                throw new IllegalStateException("Richiesta modificata. Riaprila.");
+            }
+
+            // Per lo storico serve l'ID dell'account che ha deciso. L'ID del
+            // dipendente è servito a US23 per verificare l'incarico.
+            var esito = preparaRifiuto(dati.richiesta(), utente.id(), motivazione, oraPrimaDeiTurni(vista));
+            repository.decidiCaposala(connessione, esito, List.of());
+            return null;
+        });
+    }
 
     // La scelta è legata a una riga precisa, anche quando si liberano due incarichi.
     public record Candidato(int id, String nome) {
@@ -277,10 +501,10 @@ public class ApprovazioneScambioService {
     private final Clock orologio;
 
     public ApprovazioneScambioService(VerificaScambioService verifica, RichiestaScambioRepository repository) {
-        this(verifica, repository, Clock.systemDefaultZone());
+        this(verifica, repository, Clock.system(java.time.ZoneId.of("Europe/Rome")));
     }
 
-    ApprovazioneScambioService(VerificaScambioService verifica, RichiestaScambioRepository repository, Clock orologio) {
+    public ApprovazioneScambioService(VerificaScambioService verifica, RichiestaScambioRepository repository, Clock orologio) {
         this.verificaScambioService = Objects.requireNonNull(verifica);
         this.repository = Objects.requireNonNull(repository);
         this.orologio = Objects.requireNonNull(orologio);
@@ -294,12 +518,12 @@ public class ApprovazioneScambioService {
 
     public List<Voce> inAttesa(Utente utente) throws SQLException {
         richiediTitolare(utente);
-        return repository.inAttesa();
+        return repository.inAttesa(LocalDateTime.now(orologio));
     }
 
     public Anteprima apri(Utente utente, int id) throws SQLException {
         richiediTitolare(utente);
-        return repository.transazione(c -> anteprima(repository.carica(c, id)));
+        return conScambio(utente, null, id, (c, dati) -> anteprima(dati));
     }
 
     // Controlliamo anche gli incarichi attuali: il piano può essere cambiato dopo US14.
@@ -312,6 +536,11 @@ public class ApprovazioneScambioService {
 
     Anteprima anteprima(Dati dati) {
         verificaCompetenza(dati);
+        return simulaConAvvisi(dati);
+    }
+
+    // Chiamato dopo il controllo di competenza specifico per titolare o caposala.
+    private Anteprima simulaConAvvisi(Dati dati) {
         var r = dati.richiesta();
         var piano = dati.piano();
         var simulato = verificaScambioService.simulaScambio(piano, r);
@@ -359,23 +588,24 @@ public class ApprovazioneScambioService {
         return risultato;
     }
 
+    private LocalDateTime oraPrimaDeiTurni(RichiestaScambio richiesta) {
+        var ora = LocalDateTime.now(orologio);
+        if (richiesta.scadutaIl(ora)) {
+            throw new IllegalStateException("Uno dei turni è già iniziato. Non è possibile scambiarlo.");
+        }
+        return ora;
+    }
+
     public void approva(Utente utente, Anteprima vista, Map<RiferimentoTurno, Integer> scelte,
                         boolean confermaAvvisi) throws SQLException {
         richiediTitolare(utente);
-        repository.transazione(c -> {
-            // Non teniamo blocchi aperti mentre il titolare legge la finestra.
-            // Rileggiamo e confrontiamo il piano, i candidati e gli avvisi al clic finale.
-            var dati = repository.carica(c, vista.richiesta().id());
+        conScambio(utente, null, vista.richiesta().id(), (c, dati) -> {
             var attuale = anteprima(dati);
             if (!attuale.equals(vista)) {
                 throw new IllegalStateException("Piano o avvisi cambiati. Riapri la richiesta e verifica le scelte.");
             }
             var finale = applicaScelte(dati, attuale, scelte);
-            var ora = LocalDateTime.now(orologio);
-            if (!ora.isBefore(dati.richiesta().turnoRichiedente().inizio())
-                    || !ora.isBefore(dati.richiesta().turnoDestinatario().inizio())) {
-                throw new IllegalStateException("Uno dei turni è già iniziato. Non è possibile scambiarlo.");
-            }
+            var ora = oraPrimaDeiTurni(dati.richiesta());
             var esito = preparaApprovazione(dati.richiesta(), utente.id(), ora,
                     attuale.avvisi(), confermaAvvisi);
             repository.aggiornaPiano(c, dati.piano(), finale, esito);
@@ -386,11 +616,10 @@ public class ApprovazioneScambioService {
 
     public void rifiuta(Utente utente, RichiestaScambio vista, String motivo) throws SQLException {
         richiediTitolare(utente);
-        repository.transazione(c -> {
-            var dati = repository.carica(c, vista.id());
+        conScambio(utente, null, vista.id(), (c, dati) -> {
             verificaCompetenza(dati);
             if (!vista.equals(dati.richiesta())) throw new IllegalStateException("Richiesta modificata. Riaprila.");
-            var esito = preparaRifiuto(vista, utente.id(), motivo, LocalDateTime.now(orologio));
+            var esito = preparaRifiuto(vista, utente.id(), motivo, oraPrimaDeiTurni(vista));
             repository.decidi(c, esito, List.of());
             return null;
         });

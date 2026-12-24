@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.ScambiCaposalaController"
+      spacing="8" style="-fx-padding: 10 4 4 4;">
+    <Label fx:id="stato" wrapText="true" styleClass="nota"/>
+    <VBox fx:id="elenco" spacing="8" VBox.vgrow="ALWAYS">
+        <TableView fx:id="richieste" fixedCellSize="44" minHeight="80" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="primo" text="Richiedente" prefWidth="155"/>
+                <TableColumn fx:id="offerto" text="Turno offerto" prefWidth="235"/>
+                <TableColumn fx:id="secondo" text="Collega" prefWidth="155"/>
+                <TableColumn fx:id="ricevuto" text="Turno ricevuto" prefWidth="235"/>
+            </columns>
+            <placeholder><Label text="Nessuno scambio da valutare per questo servizio."/></placeholder>
+        </TableView>
+        <HBox spacing="10" alignment="CENTER_RIGHT">
+            <Button fx:id="aggiorna" text="Aggiorna" onAction="#ricarica"/>
+            <Button fx:id="valuta" text="Valuta scambio" onAction="#apri" styleClass="principale"/>
+        </HBox>
+    </VBox>
+    <ScrollPane fx:id="dettaglio" fitToWidth="true" visible="false" managed="false" VBox.vgrow="ALWAYS">
+        <VBox spacing="9" style="-fx-padding: 12; -fx-background-color: white;">
+            <Label text="Come cambierebbero i turni" styleClass="sottotitolo"/>
+            <Label fx:id="cambi" wrapText="true"/>
+            <Label fx:id="motivo" wrapText="true" styleClass="nota"/>
+            <Label fx:id="vincoli" wrapText="true" maxWidth="Infinity"/>
+            <CheckBox fx:id="conferma" text="Ho letto gli avvisi e voglio approvare comunque" wrapText="true"/>
+            <Label text="Motivazione del rifiuto" styleClass="sottotitolo"/>
+            <TextArea fx:id="ragione" prefRowCount="2" wrapText="true" promptText="Obbligatoria solo se rifiuti lo scambio"/>
+            <FlowPane hgap="10" vgap="6" alignment="CENTER_RIGHT">
+                <Button fx:id="indietro" text="Torna all’elenco" onAction="#torna"/>
+                <Button fx:id="rifiuta" text="Rifiuta" onAction="#rifiuta"/>
+                <Button fx:id="approva" text="Approva" onAction="#approva" styleClass="principale"/>
+            </FlowPane>
+        </VBox>
+    </ScrollPane>
+</VBox>

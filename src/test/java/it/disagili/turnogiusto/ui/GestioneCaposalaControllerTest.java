@@ -107,6 +107,22 @@ class GestioneCaposalaControllerTest {
         });
     }
 
+    @Test void scambiCaricatiSoloSuSelezioneERimossiAllUscita() throws Exception {
+        var v = new Vista(); v.apri(); v.invia(); v.completa();
+        suJavaFx(() -> {
+            var tab = (Tab) v.loader.getNamespace().get("scambi");
+            assertNull(tab.getContent());
+            assertTrue(v.lavori.isEmpty());
+            tab.getTabPane().getSelectionModel().select(tab);
+            assertNotNull(tab.getContent().lookup("#richieste"));
+            assertEquals(1, v.lavori.size()); // Non eseguiamo la lettura JDBC reale.
+            v.esci.fire();
+            assertNull(tab.getContent());
+            assertFalse(tab.isSelected());
+            return null;
+        });
+    }
+
     @Test void codiceVuotoNonAvviaLetture() throws Exception {
         var v = new Vista(); v.apri();
         suJavaFx(() -> {

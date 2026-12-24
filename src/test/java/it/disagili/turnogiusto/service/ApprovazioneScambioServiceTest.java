@@ -30,6 +30,35 @@ class ApprovazioneScambioServiceTest {
                 "Impegno personale", null, null, null);
     }
 
+    // US23 ha già verificato il codice. Qui isoliamo il filtro sul servizio della richiesta.
+    @Test void competeSoloAlServizioDelRichiedente() {
+        var r = richiesta(IN_ATTESA_CAPOSALA);
+        var giorno = PRANZO.inizio().toLocalDate();
+        assertTrue(service.appartieneAlServizio(r, new AccessoServizioCaposala("A", 9, giorno, Servizio.PRANZO)));
+        assertFalse(service.appartieneAlServizio(r, new AccessoServizioCaposala("B", 9, giorno, Servizio.CENA)));
+        assertFalse(service.appartieneAlServizio(r, new AccessoServizioCaposala("C", 9, giorno.plusDays(1), Servizio.PRANZO)));
+        assertFalse(service.appartieneAlServizio(r, new AccessoServizioCaposala("D", 10,
+                CENA.inizio().toLocalDate(), Servizio.CENA)));
+    }
+
+    @Test void ilServizioCorrettoNonBastaSeLaRichiestaNonAttendeIlCaposala() {
+        var accesso = new AccessoServizioCaposala("A", 9, PRANZO.inizio().toLocalDate(), Servizio.PRANZO);
+        for (var stato : List.of(IN_ATTESA_COLLEGA, IN_ATTESA_TITOLARE, ANNULLATO, SCADUTO, RIFIUTATO_COLLEGA)) {
+            assertFalse(service.appartieneAlServizio(richiesta(stato), accesso), stato.name());
+        }
+        var conclusa = service.preparaRifiuto(richiesta(IN_ATTESA_CAPOSALA), 42, "Motivo", DECISIONE);
+        assertFalse(service.appartieneAlServizio(conclusa, accesso));
+    }
+
+    @Test void laCenaDelRichiedenteRestaNelGiornoDiInizioAncheDopoMezzanotte() {
+        var r = new RichiestaScambio(18, 8, 5, CENA, PRANZO, IN_ATTESA_CAPOSALA,
+                INVIO, null, null, null, null);
+        assertTrue(service.appartieneAlServizio(r, new AccessoServizioCaposala("A", 10,
+                CENA.inizio().toLocalDate(), Servizio.CENA)));
+        assertFalse(service.appartieneAlServizio(r, new AccessoServizioCaposala("B", 10,
+                CENA.fine().toLocalDate(), Servizio.CENA)));
+    }
+
     // Il 5 scambia il pranzo con la cena dell'8. I colleghi 9 e 10 restano in servizio.
     private PianoSettimanale pianoConIncarichi(int capoPranzo, int capoCena) {
         var pranzo = new Turno(Servizio.PRANZO, Ruolo.CAMERIERE, PRANZO.inizio(), PRANZO.fine(), 2,
@@ -109,6 +138,14 @@ class ApprovazioneScambioServiceTest {
             return op.esegui(null);
         }
         @Override public Dati carica(java.sql.Connection c, int id) { return corrente; }
+        // Questi scenari partono da una richiesta ancora valida. Le transizioni
+        // automatiche sono verificate separatamente nelle prove del repository.
+        @Override public StatoScambio aggiornaStato(java.sql.Connection c, LocalDateTime ora, int id,
+                                                     AccessoServizioCaposala accesso) {
+            assertNull(accesso);
+            assertEquals(corrente.richiesta().id(), id);
+            return null;
+        }
         @Override public void aggiornaPiano(java.sql.Connection c, PianoSettimanale prima, PianoSettimanale dopo,
                                             RichiestaScambio r) { salvato = dopo; }
         @Override public void decidi(java.sql.Connection c, RichiestaScambio r, List<String> avvisi) { decisione = r; }

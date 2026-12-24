@@ -21,6 +21,28 @@ class RichiestaScambioTest {
                 "  Impegno personale  ", responsabile, data, motivo);
     }
 
+    @Test void unaRichiestaAttivaImpegnaSoloLeDueCoppieDipendenteTurno() {
+        for (var stato : List.of(IN_ATTESA_COLLEGA, IN_ATTESA_CAPOSALA, IN_ATTESA_TITOLARE)) {
+            var r = richiesta(stato, null, null, null);
+            assertTrue(r.coinvolgeAssegnazione(5, PRANZO));
+            assertTrue(r.coinvolgeAssegnazione(8, CENA));
+            // Lo stesso dipendente può proporre un altro turno e un collega può lavorare nello stesso servizio.
+            assertFalse(r.coinvolgeAssegnazione(5, CENA));
+            assertFalse(r.coinvolgeAssegnazione(8, PRANZO));
+            assertFalse(r.coinvolgeAssegnazione(9, PRANZO));
+        }
+    }
+
+    @Test void loStoricoNonBloccaNuoveProposte() {
+        for (var r : List.of(richiesta(RIFIUTATO_COLLEGA, null, null, null),
+                richiesta(ANNULLATO, null, null, null), richiesta(SCADUTO, null, null, null),
+                richiesta(RIFIUTATO, 42, DECISIONE, "Copertura insufficiente"),
+                richiesta(APPROVATO, 42, DECISIONE, null))) {
+            assertFalse(r.coinvolgeAssegnazione(5, PRANZO));
+            assertFalse(r.coinvolgeAssegnazione(8, CENA));
+        }
+    }
+
     @Test void propostaNuovaNonRichiedeIdENonEAncoraValutabile() {
         var r = new RichiestaScambio(null, 5, 8, PRANZO, CENA, IN_ATTESA_COLLEGA, INVIO,
                 null, null, null, null);

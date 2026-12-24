@@ -163,6 +163,12 @@ public record RichiestaScambio(
         return stato == StatoScambio.IN_ATTESA_CAPOSALA;
     }
 
+    /** Il primo turno in ordine cronologico può anche essere quello del collega. */
+    public boolean scadutaIl(LocalDateTime ora) {
+        return attiva() && (!ora.isBefore(turnoRichiedente.inizio())
+                || !ora.isBefore(turnoDestinatario.inizio()));
+    }
+
     /**
      * Indica se la richiesta deve essere valutata
      * direttamente dal titolare.
@@ -179,4 +185,41 @@ public record RichiestaScambio(
 
         return stato == StatoScambio.APPROVATO;
     }
+    /**
+     * Verifica se un determinato dipendente ha già
+     * impegnato uno specifico turno in questa richiesta.
+     *
+     * Il controllo considera entrambi i partecipanti
+     * e soltanto le richieste ancora attive.
+     */
+    public boolean coinvolgeAssegnazione(
+            int dipendenteId,
+            RiferimentoTurno turno
+    ) {
+
+        Objects.requireNonNull(turno,
+                "Il turno da verificare è obbligatorio.");
+
+        // Le richieste concluse non impediscono
+        // la creazione di nuovi scambi.
+        if (!attiva()) {
+            return false;
+        }
+
+        // Controlliamo se il dipendente è il richiedente
+        // e ha proposto proprio questo turno.
+        boolean coinvolgeRichiedente =
+                richiedenteId == dipendenteId
+                        && turnoRichiedente.equals(turno);
+
+        // Controlliamo anche il destinatario,
+        // perché il suo turno è coinvolto nello scambio.
+        boolean coinvolgeDestinatario =
+                destinatarioId == dipendenteId
+                        && turnoDestinatario.equals(turno);
+
+        return coinvolgeRichiedente
+                || coinvolgeDestinatario;
+    }
+
 }

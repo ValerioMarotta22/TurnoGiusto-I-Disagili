@@ -9,10 +9,16 @@ import java.util.*;
 /** US12. Il salvataggio tocca solo le due assegnazioni, gli incarichi liberati e la richiesta. */
 public class RichiestaScambioRepository {
     private final FornitoreConnessioni connessioni;
+    private final Clock orologio;
 
     public RichiestaScambioRepository() { this(Database::getConnection); }
     public RichiestaScambioRepository(FornitoreConnessioni connessioni) {
+        this(connessioni, Clock.system(ZoneId.of("Europe/Rome")));
+    }
+
+    RichiestaScambioRepository(FornitoreConnessioni connessioni, Clock orologio) {
         this.connessioni = Objects.requireNonNull(connessioni);
+        this.orologio = Objects.requireNonNull(orologio);
     }
 
     public record Voce(RichiestaScambio richiesta, String richiedente, String destinatario) {}
@@ -50,17 +56,231 @@ public class RichiestaScambioRepository {
         }
     }
 
+    private static final String VOCI = """
+            SELECT r.*, CONCAT(a.nome,' ',a.cognome) AS primo, CONCAT(b.nome,' ',b.cognome) AS secondo
+            FROM richiesta_scambio r JOIN dipendente a ON a.id=r.richiedente_id
+            JOIN dipendente b ON b.id=r.destinatario_id
+            """;
+
+    // Il piano può essere ricreato con ID diversi. Identifichiamo le assegnazioni
+    // con settimana, servizio, ruolo, orari e persona, come nel salvataggio.
+    private static final String PENDENTI = """
+            SELECT r.*, (x.id IS NULL OR y.id IS NULL) AS posto_perso,
+                   (dx.id IS NOT NULL OR dy.id IS NOT NULL) AS doppio_posto,
+                   (ca.dipendente_id IS NOT NULL OR cb.dipendente_id IS NOT NULL) AS coinvolge_capo
+            FROM richiesta_scambio r
+            LEFT JOIN piano p ON p.inizio_settimana =
+                DATE_SUB(DATE(r.inizio_richiedente), INTERVAL WEEKDAY(r.inizio_richiedente) DAY)
+            LEFT JOIN turno t ON t.piano_id=p.id AND t.servizio=r.servizio_richiedente
+                AND t.ruolo=r.ruolo_richiedente AND t.inizio=r.inizio_richiedente AND t.fine=r.fine_richiedente
+            LEFT JOIN turno u ON u.piano_id=p.id AND u.servizio=r.servizio_destinatario
+                AND u.ruolo=r.ruolo_destinatario AND u.inizio=r.inizio_destinatario AND u.fine=r.fine_destinatario
+            LEFT JOIN assegnazione_turno x ON x.turno_id=t.id AND x.dipendente_id=r.richiedente_id
+            LEFT JOIN assegnazione_turno y ON y.turno_id=u.id AND y.dipendente_id=r.destinatario_id
+            LEFT JOIN assegnazione_turno dx ON dx.turno_id=t.id AND dx.dipendente_id=r.destinatario_id
+            LEFT JOIN assegnazione_turno dy ON dy.turno_id=u.id AND dy.dipendente_id=r.richiedente_id
+            LEFT JOIN assegnazione_caposala ca ON ca.piano_id=p.id AND ca.giorno=DATE(t.inizio)
+                AND ca.servizio=t.servizio AND ca.confermato AND ca.dipendente_id=r.richiedente_id
+            LEFT JOIN assegnazione_caposala cb ON cb.piano_id=p.id AND cb.giorno=DATE(u.inizio)
+                AND cb.servizio=u.servizio AND cb.confermato AND cb.dipendente_id=r.destinatario_id
+            WHERE r.stato IN ('IN_ATTESA_COLLEGA','IN_ATTESA_CAPOSALA','IN_ATTESA_TITOLARE')
+            """;
+
+    // Solo filtri SQL costanti interni. I valori passano sempre come parametri.
+    private record Verifica(List<RichiestaScambio> attive, StatoScambio modifica) {}
+
+    private Verifica allinea(Connection c, LocalDateTime ora, String filtro,
+                                            Object... valori) throws SQLException {
+        if (c.getAutoCommit()) throw new IllegalStateException("Serve una transazione per verificare gli scambi.");
+        StatoScambio modifica = null;
+        var valide = new ArrayList<RichiestaScambio>();
+        try (var s = c.prepareStatement(PENDENTI + filtro + " ORDER BY r.id FOR UPDATE")) {
+            for (int i = 0; i < valori.length; i++) s.setObject(i + 1, valori[i]);
+            try (var rs = s.executeQuery()) {
+                while (rs.next()) {
+                    var r = leggi(rs);
+                    var stato = r.stato();
+                    String motivo = null;
+                    if (r.scadutaIl(ora)) {
+                        stato = StatoScambio.SCADUTO;
+                        motivo = "Almeno uno dei due turni è iniziato.";
+                    } else if (rs.getBoolean("posto_perso") || rs.getBoolean("doppio_posto")) {
+                        stato = StatoScambio.ANNULLATO;
+                        motivo = rs.getBoolean("posto_perso") ? "Un’assegnazione originale è cambiata."
+                                : "Un partecipante è già assegnato al turno di destinazione.";
+                    } else {
+                        // La proposta occupa ancora i due posti. Il cambio di incarico
+                        // non può mai sostituire l'accettazione del collega.
+                        valide.add(r);
+                        if (stato != StatoScambio.IN_ATTESA_COLLEGA) {
+                            stato = rs.getBoolean("coinvolge_capo") ? StatoScambio.IN_ATTESA_TITOLARE
+                                    : StatoScambio.IN_ATTESA_CAPOSALA;
+                        }
+                    }
+                    if (stato != r.stato()) {
+                        modifica = stato;
+                        // Le chiusure automatiche usano il campo motivazione esistente.
+                        // Nessun account viene indicato come autore di un rifiuto.
+                        aggiornaUnaRiga(c, """
+                                UPDATE richiesta_scambio SET stato=?, data_decisione=?, motivazione_rifiuto=?
+                                WHERE id=? AND stato=?
+                                """, stato.name(), motivo == null ? null : ora, motivo, r.id(), r.stato().name());
+                    }
+                }
+            }
+        }
+        return new Verifica(valide, modifica);
+    }
+
+    /** Controllo puntuale al clic. Un caposala può agire solo nel proprio servizio. */
+    public StatoScambio aggiornaStato(Connection c, LocalDateTime ora, int id,
+                                      AccessoServizioCaposala accesso) throws SQLException {
+        if (accesso == null) {
+            return allinea(c, ora, " AND r.id=? AND r.stato='IN_ATTESA_TITOLARE'", id).modifica();
+        }
+        return allinea(c, ora, """
+                 AND r.id=? AND r.stato='IN_ATTESA_CAPOSALA'
+                 AND DATE(r.inizio_richiedente)=? AND r.servizio_richiedente=?
+                 AND r.richiedente_id<>? AND r.destinatario_id<>?
+                """, id, accesso.giorno(), accesso.servizio().name(),
+                accesso.dipendenteId(), accesso.dipendenteId()).modifica();
+    }
+
     public List<Voce> inAttesa() throws SQLException {
+        return inAttesa(LocalDateTime.now(orologio));
+    }
+
+    public List<Voce> inAttesa(LocalDateTime ora) throws SQLException {
+        return transazione(c -> {
+            allinea(c, ora, "");
+            try (var s = c.prepareStatement(VOCI +
+                    " WHERE r.stato='IN_ATTESA_TITOLARE' ORDER BY r.data_richiesta,r.id")) {
+                return voci(s);
+            }
+        });
+    }
+
+    /**
+     * L'accesso proviene da US23 nella stessa transazione. La cena appartiene
+     * al giorno di inizio anche se termina dopo mezzanotte.
+     * I due join sulle assegnazioni escludono proposte superate da US06B o US13.
+     */
+    public List<Voce> inAttesaCaposala(Connection c, AccessoServizioCaposala accesso) throws SQLException {
+        return inAttesaCaposala(c, accesso, LocalDateTime.now(orologio));
+    }
+
+    public List<Voce> inAttesaCaposala(Connection c, AccessoServizioCaposala accesso, LocalDateTime ora) throws SQLException {
+        Objects.requireNonNull(accesso);
+        allinea(c, ora, " AND DATE(r.inizio_richiedente)=? AND r.servizio_richiedente=?",
+                accesso.giorno(), accesso.servizio().name());
+        try (var s = c.prepareStatement(VOCI + """
+                JOIN turno t ON t.servizio=r.servizio_richiedente AND t.ruolo=r.ruolo_richiedente
+                    AND t.inizio=r.inizio_richiedente AND t.fine=r.fine_richiedente
+                JOIN assegnazione_turno x ON x.turno_id=t.id AND x.dipendente_id=r.richiedente_id
+                JOIN turno u ON u.piano_id=t.piano_id AND u.servizio=r.servizio_destinatario
+                    AND u.ruolo=r.ruolo_destinatario AND u.inizio=r.inizio_destinatario AND u.fine=r.fine_destinatario
+                JOIN assegnazione_turno y ON y.turno_id=u.id AND y.dipendente_id=r.destinatario_id
+                WHERE r.stato='IN_ATTESA_CAPOSALA' AND r.servizio_richiedente=?
+                  AND r.inizio_richiedente>=? AND r.inizio_richiedente<?
+                  AND r.richiedente_id<>? AND r.destinatario_id<>?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM assegnazione_caposala ac
+                      WHERE ac.piano_id=t.piano_id AND ac.confermato=TRUE AND (
+                          (ac.giorno=DATE(t.inizio) AND ac.servizio=t.servizio AND ac.dipendente_id=r.richiedente_id)
+                       OR (ac.giorno=DATE(u.inizio) AND ac.servizio=u.servizio AND ac.dipendente_id=r.destinatario_id)))
+                ORDER BY r.data_richiesta,r.id
+                """)) {
+            s.setString(1, accesso.servizio().name());
+            s.setObject(2, accesso.giorno().atStartOfDay());
+            s.setObject(3, accesso.giorno().plusDays(1).atStartOfDay());
+            s.setInt(4, accesso.dipendenteId());
+            s.setInt(5, accesso.dipendenteId());
+            return voci(s);
+        }
+    }
+
+    private static List<Voce> voci(PreparedStatement s) throws SQLException {
         var voci = new ArrayList<Voce>();
-        try (var c = connessioni.apri(); var s = c.prepareStatement("""
-                SELECT r.*, CONCAT(a.nome,' ',a.cognome) AS primo, CONCAT(b.nome,' ',b.cognome) AS secondo
-                FROM richiesta_scambio r JOIN dipendente a ON a.id=r.richiedente_id
-                JOIN dipendente b ON b.id=r.destinatario_id
-                WHERE r.stato='IN_ATTESA_TITOLARE' ORDER BY r.data_richiesta,r.id
-                """); var rs = s.executeQuery()) {
+        try (var rs = s.executeQuery()) {
             while (rs.next()) voci.add(new Voce(leggi(rs), rs.getString("primo"), rs.getString("secondo")));
         }
         return List.copyOf(voci);
+    }
+
+    /**
+     * Punto di ingresso per US14 dopo la verifica dell'identità del richiedente.
+     * Tutti gli invii devono passare da qui. Il chiamante gestisce commit e rollback.
+     * Bloccare i posti in ordine di dipendente serializza anche due proposte inverse.
+     */
+    public int inserisciSeLibera(Connection c, RichiestaScambio r) throws SQLException {
+        if (c.getAutoCommit()) throw new IllegalStateException("Serve una transazione per inviare lo scambio.");
+        if (r.id() != null || r.stato() != StatoScambio.IN_ATTESA_COLLEGA
+                || r.responsabileId() != null || r.dataDecisione() != null || r.motivazioneRifiuto() != null) {
+            throw new IllegalArgumentException("È richiesta una nuova proposta in attesa del collega.");
+        }
+        var primo = r.turnoRichiedente();
+        var secondo = r.turnoDestinatario();
+        var lunedi = primo.inizio().toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        if (!secondo.inizio().toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).equals(lunedi)) {
+            throw new IllegalArgumentException("Lo scambio richiede due turni della stessa settimana.");
+        }
+        if (r.richiedenteId() < r.destinatarioId()) {
+            bloccaPosto(c, r.richiedenteId(), primo);
+            bloccaPosto(c, r.destinatarioId(), secondo);
+        } else {
+            bloccaPosto(c, r.destinatarioId(), secondo);
+            bloccaPosto(c, r.richiedenteId(), primo);
+        }
+
+        // Una proposta superata non deve trattenere il posto ancora disponibile.
+        var ora = LocalDateTime.now(orologio);
+        if (r.scadutaIl(ora)) throw new IllegalStateException("Uno dei turni è già iniziato.");
+        var verifica = allinea(c, ora, " AND (r.richiedente_id IN (?,?) OR r.destinatario_id IN (?,?))",
+                r.richiedenteId(), r.destinatarioId(), r.richiedenteId(), r.destinatarioId());
+        for (var altra : verifica.attive()) {
+            if (altra.coinvolgeAssegnazione(r.richiedenteId(), primo)
+                    || altra.coinvolgeAssegnazione(r.destinatarioId(), secondo)) {
+                throw new IllegalStateException("Uno dei turni è già impegnato in uno scambio attivo.");
+            }
+        }
+        try (var s = c.prepareStatement("""
+                INSERT INTO richiesta_scambio (richiedente_id, destinatario_id,
+                    servizio_richiedente, ruolo_richiedente, inizio_richiedente, fine_richiedente,
+                    servizio_destinatario, ruolo_destinatario, inizio_destinatario, fine_destinatario,
+                    data_richiesta, motivazione) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                """, Statement.RETURN_GENERATED_KEYS)) {
+            s.setInt(1, r.richiedenteId());
+            s.setInt(2, r.destinatarioId());
+            scriviTurno(s, 3, primo);
+            scriviTurno(s, 7, secondo);
+            s.setObject(11, r.dataRichiesta());
+            s.setString(12, r.motivazione());
+            if (s.executeUpdate() != 1) throw new SQLException("Invio dello scambio non riuscito.");
+            try (var chiavi = s.getGeneratedKeys()) {
+                if (!chiavi.next()) throw new SQLException("Identificativo dello scambio mancante.");
+                return chiavi.getInt(1);
+            }
+        }
+    }
+
+    private static void bloccaPosto(Connection c, int dipendente, RiferimentoTurno turno) throws SQLException {
+        try (var s = c.prepareStatement("""
+                SELECT a.id FROM assegnazione_turno a JOIN turno t ON t.id=a.turno_id
+                WHERE a.dipendente_id=? AND t.servizio=? AND t.ruolo=? AND t.inizio=? AND t.fine=? FOR UPDATE
+                """)) {
+            s.setInt(1, dipendente);
+            scriviTurno(s, 2, turno);
+            try (var rs = s.executeQuery()) {
+                if (!rs.next() || rs.next()) throw new IllegalStateException("Assegnazione assente o ambigua. Ricarica il piano.");
+            }
+        }
+    }
+
+    private static void scriviTurno(PreparedStatement s, int indice, RiferimentoTurno turno) throws SQLException {
+        s.setString(indice, turno.servizio().name());
+        s.setString(indice + 1, turno.ruolo().name());
+        s.setObject(indice + 2, turno.inizio());
+        s.setObject(indice + 3, turno.fine());
     }
 
     private static RiferimentoTurno turno(ResultSet rs, String parte) throws SQLException {
@@ -78,7 +298,44 @@ public class RichiestaScambioRepository {
                 rs.getString("motivazione_rifiuto"));
     }
 
-    public Dati carica(Connection c, int id) throws SQLException {
+    /**
+     * Recupera una richiesta riservata al titolare.
+     * Mantiene il comportamento già implementato.
+     */
+    public Dati carica(Connection c, int id)
+            throws SQLException {
+
+        return caricaPerStato(
+                c,
+                id,
+                StatoScambio.IN_ATTESA_TITOLARE
+        );
+    }
+
+    /**
+     * Recupera una richiesta destinata al caposala.
+     * Il service dovrà verificare anche la competenza
+     * sul servizio interessato e il codice US23.
+     */
+    public Dati caricaCaposala(Connection c, int id)
+            throws SQLException {
+
+        return caricaPerStato(
+                c,
+                id,
+                StatoScambio.IN_ATTESA_CAPOSALA
+        );
+    }
+
+    /**
+     * Metodo comune per recuperare richiesta, piano,
+     * contratti, assenze e turni confinanti.
+     */
+    private Dati caricaPerStato(
+            Connection c,
+            int id,
+            StatoScambio statoAtteso
+    ) throws SQLException {
         RichiestaScambio richiesta;
         try (var s = c.prepareStatement("SELECT * FROM richiesta_scambio WHERE id=? FOR UPDATE")) {
             s.setInt(1, id);
@@ -87,7 +344,15 @@ public class RichiestaScambioRepository {
                 richiesta = leggi(rs);
             }
         }
-        if (!richiesta.daValutareTitolare()) throw new IllegalStateException("Richiesta non più in attesa.");
+        // La richiesta deve essere ancora in attesa
+        // della decisione del responsabile previsto.
+        if (richiesta.stato() != statoAtteso) {
+
+            throw new IllegalStateException(
+                    "La richiesta non è più in attesa "
+                            + "della tua valutazione."
+            );
+        }
         var lunedi = richiesta.turnoRichiedente().inizio().toLocalDate()
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         var altro = richiesta.turnoDestinatario().inizio().toLocalDate();
@@ -221,12 +486,87 @@ public class RichiestaScambioRepository {
         }
         CollegamentiCertificati.perSettimana(c, lunedi);
     }
+    /**
+     * Salva la decisione del titolare sugli scambi
+     * che coinvolgono almeno un caposala.
+     */
+    public void decidi(
+            Connection c,
+            RichiestaScambio r,
+            List<String> avvisi
+    ) throws SQLException {
 
-    public void decidi(Connection c, RichiestaScambio r, List<String> avvisi) throws SQLException {
-        aggiornaUnaRiga(c, """
-                UPDATE richiesta_scambio SET stato=?, responsabile_id=?, data_decisione=?,
-                    motivazione_rifiuto=?, avvisi_confermati=? WHERE id=? AND stato='IN_ATTESA_TITOLARE'
-                """, r.stato().name(), r.responsabileId(), r.dataDecisione(), r.motivazioneRifiuto(),
-                avvisi.isEmpty() ? null : String.join("\n", avvisi), r.id());
+        decidiPerStato(
+                c,
+                r,
+                avvisi,
+                StatoScambio.IN_ATTESA_TITOLARE
+        );
     }
+
+    /**
+     * Salva la decisione del caposala sugli scambi
+     * ordinari tra dipendenti.
+     */
+    public void decidiCaposala(
+            Connection c,
+            RichiestaScambio r,
+            List<String> avvisi
+    ) throws SQLException {
+
+        decidiPerStato(
+                c,
+                r,
+                avvisi,
+                StatoScambio.IN_ATTESA_CAPOSALA
+        );
+    }
+
+    /**
+     * Salva una decisione definitiva sulla richiesta.
+     *
+     * Controlla che la richiesta sia ancora nello
+     * stato previsto, evitando doppie decisioni.
+     */
+    private void decidiPerStato(
+            Connection c,
+            RichiestaScambio r,
+            List<String> avvisi,
+            StatoScambio statoAtteso
+    ) throws SQLException {
+
+        // Sono ammesse soltanto decisioni definitive.
+        if (r.stato() != StatoScambio.APPROVATO
+                && r.stato() != StatoScambio.RIFIUTATO) {
+
+            throw new IllegalArgumentException(
+                    "La decisione deve essere approvata o rifiutata."
+            );
+        }
+
+        // Aggiorniamo la richiesta soltanto se si trova
+        // ancora nello stato atteso dal responsabile.
+        aggiornaUnaRiga(c, """
+            UPDATE richiesta_scambio
+            SET stato = ?,
+                responsabile_id = ?,
+                data_decisione = ?,
+                motivazione_rifiuto = ?,
+                avvisi_confermati = ?
+            WHERE id = ?
+              AND stato = ?
+            """,
+                r.stato().name(),
+                r.responsabileId(),
+                r.dataDecisione(),
+                r.motivazioneRifiuto(),
+                avvisi.isEmpty()
+                        ? null
+                        : String.join("\n", avvisi),
+                r.id(),
+                statoAtteso.name()
+        );
+    }
+
+
 }
