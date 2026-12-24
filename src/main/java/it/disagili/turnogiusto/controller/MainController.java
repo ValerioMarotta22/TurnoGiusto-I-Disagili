@@ -17,6 +17,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.StackPane;
@@ -220,7 +221,7 @@ public class MainController {
     @FXML
     private void apriGenerazioneTurni() {
         if (richiedi(Funzione.GENERA_PIANO)) {
-            caricaSchermata("ui/generazione-turni-view.fxml");
+            caricaSchermata("ui/generazione-turni-view.fxml", true);
         }
     }
 
@@ -228,7 +229,7 @@ public class MainController {
     @FXML
     private void apriModificaPiano() {
         if (richiedi(Funzione.MODIFICA_PIANO)) {
-            caricaSchermata("ui/modifica-piano-view.fxml");
+            caricaSchermata("ui/modifica-piano-view.fxml", true);
         }
     }
 
@@ -269,21 +270,21 @@ public class MainController {
     @FXML
     private void apriMieiTurni() {
         if (richiedi(Funzione.I_MIEI_TURNI)) {
-            caricaSchermata("ui/miei-turni-view.fxml");
+            caricaSchermata("ui/miei-turni-view.fxml", true);
         }
     }
 
     @FXML
     private void apriLeMieRichieste() {
         if (richiedi(Funzione.LE_MIE_RICHIESTE)) {
-            caricaSchermata("ui/richieste-assenza-view.fxml");
+            caricaSchermata("ui/richieste-assenza-view.fxml", true);
         }
     }
 
     @FXML
     private void apriValutazioneRichieste() {
         if (richiedi(Funzione.VALUTA_RICHIESTE)) {
-            caricaSchermata("ui/valutazione-richieste-view.fxml");
+            caricaSchermata("ui/valutazione-richieste-view.fxml", true);
         }
     }
 
@@ -291,7 +292,7 @@ public class MainController {
     @FXML
     private void apriValidazioneCertificati() {
         if (richiedi(Funzione.VALIDA_CERTIFICATI)) {
-            caricaSchermata("ui/validazione-certificati-view.fxml");
+            caricaSchermata("ui/validazione-certificati-view.fxml", true);
         }
     }
 
@@ -321,7 +322,7 @@ public class MainController {
             gestione.configura(servizio, consultazione::aggiorna);
 
             // PASSO 4 - due schede in un TabPane; "non chiudibili" toglie la X.
-            Tab gestioneTab = new Tab("Gestione — dipendente", gestioneVista);
+            Tab gestioneTab = new Tab("Gestione — dipendente", conScorrimento(gestioneVista));
             Tab consultazioneTab = new Tab("Consultazione — titolare", consultazioneVista);
             gestioneTab.setClosable(false);
             consultazioneTab.setClosable(false);
@@ -373,7 +374,7 @@ public class MainController {
                 menu.getParent().setVisible(false);
                 menu.getParent().setManaged(false);
             }
-            contenuto.getChildren().setAll(vista);
+            contenuto.getChildren().setAll(conScorrimento(vista));
             gestione.impostaDipendente(io.get());
         } catch (IOException e) {
             mostraMessaggio("Impossibile aprire le tue disponibilità: " + e.getMessage());
@@ -391,8 +392,20 @@ public class MainController {
         }
     }
 
-    // Carica un file FXML e lo mette al centro della finestra.
+    // Il menu e le eventuali schede restano fermi. La pagina occupa tutto lo spazio
+    // disponibile e mostra le barre solo quando raggiunge le sue dimensioni minime.
+    private ScrollPane conScorrimento(Node pagina) {
+        ScrollPane pannello = new ScrollPane(pagina);
+        pannello.setFitToWidth(true);
+        pannello.setFitToHeight(true);
+        return pannello;
+    }
+
     private void caricaSchermata(String nomeFile) {
+        caricaSchermata(nomeFile, false);
+    }
+
+    private void caricaSchermata(String nomeFile, boolean scorrevole) {
         try {
             // PASSO 1 - FXMLLoader legge il file FXML e crea la schermata (e il
             // suo controller, indicato da fx:controller dentro il file).
@@ -400,7 +413,7 @@ public class MainController {
                     MainController.class.getResource(CARTELLA_SCHERMATE + nomeFile)).load();
 
             // PASSO 2 - setAll toglie quello che c'era e mette la schermata nuova.
-            contenuto.getChildren().setAll(schermata);
+            contenuto.getChildren().setAll(scorrevole ? conScorrimento(schermata) : schermata);
         } catch (IOException e) {
             // Il file manca o e' scritto male (es. un refuso in un attributo):
             // lo dico a schermo invece di lasciare la finestra vuota.
