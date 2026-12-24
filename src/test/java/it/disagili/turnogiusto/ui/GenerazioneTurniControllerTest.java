@@ -178,6 +178,9 @@ class GenerazioneTurniControllerTest {
             MenuItem voce = menu.getMenus().stream().filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow()
                     .getItems().getFirst();
             voce.fire();
+            new Scene(finestra, 1000, 700);
+            finestra.applyCss();
+            finestra.layout();
             StackPane centro = (StackPane) finestra.getCenter();
             assertInstanceOf(Button.class, centro.getChildren().getFirst().lookup("#genera"));
             return null;

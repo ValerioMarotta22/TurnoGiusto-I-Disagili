@@ -396,7 +396,11 @@ public class GenerazioneTurniService {
             finestre = disponibilita.trovaPerDipendente(id);
             finestrePerDipendente.put(id, finestre);
         }
+        return copreFasce(turno, finestre);
+    }
 
+    /** US06A/B e US13 usano la stessa regola anche leggendo le fasce in transazioni diverse. */
+    static boolean copreFasce(AssegnazioneTurno turno, List<Disponibilita> finestre) {
         List<Intervallo> fasce = new ArrayList<>();
         // Partiamo dal giorno precedente per trovare le finestre che proseguono oltre mezzanotte.
         LocalDate giorno = turno.inizio().toLocalDate().minusDays(1);

@@ -25,7 +25,7 @@ public final class Autorizzazioni {
         return switch (utente.tipo()) {
             case TITOLARE -> switch (funzione) {
                 case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO,
-                     CONFRONTO_EQUITA, VALUTA_RICHIESTE -> true;
+                     SOSTITUZIONI, CONFRONTO_EQUITA, VALUTA_RICHIESTE -> true;
                 case LE_MIE_DISPONIBILITA, I_MIEI_TURNI, LE_MIE_RICHIESTE_MALATTIA,
                      LE_MIE_RICHIESTE, GESTIONE_CAPOSALA -> false;
                 case VALIDA_CERTIFICATI -> true;
@@ -35,7 +35,7 @@ public final class Autorizzazioni {
                 case LE_MIE_DISPONIBILITA -> utente.partTime();
                 case VALIDA_CERTIFICATI -> false; // nemmeno al caposala (US15)
                 case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO,
-                     CONFRONTO_EQUITA, VALUTA_RICHIESTE -> false;
+                     SOSTITUZIONI, CONFRONTO_EQUITA, VALUTA_RICHIESTE -> false;
             };
         };
     }
