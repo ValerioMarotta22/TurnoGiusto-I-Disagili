@@ -133,10 +133,10 @@ class MainControllerPermessiTest {
         apriComplessivamente(TITOLARE);
 
         assertEquals(List.of("Dipendenti", "Disponibilità", "Fabbisogno", "Turni", "Richieste ferie e permessi", "Certificati medici", "Account"), menu());
-        // nel menu Turni ci sono generazione, modifica e confronto
+        // Il titolare può anche gestire gli scambi che coinvolgono un caposala.
         int voci = suJavaFx(() -> ((MenuBar) radice.getTop()).getMenus().stream()
                 .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow().getItems().size());
-        assertEquals(3, voci);
+        assertEquals(4, voci);
     }
 
     @Test
@@ -173,7 +173,7 @@ class MainControllerPermessiTest {
 
             for (String gestore : List.of("apriGenerazioneTurni", "apriModificaPiano", "apriDipendenti",
                     "apriFabbisogno", "apriDisponibilita", "apriConfrontoEquita", "apriValutazioneRichieste",
-                    "apriValidazioneCertificati")) {
+                    "apriValidazioneCertificati", "apriScambiCaposala")) {
                 assertEquals("Non hai i permessi per aprire questa sezione.", provaAdAprire(gestore), gestore);
             }
         }

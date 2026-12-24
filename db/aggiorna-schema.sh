@@ -61,5 +61,6 @@ sql < migrations/12_commenti_certificati.sql
 sql < migrations/13_valutazione_certificato.sql
 # US15: stati del certificato ridotti a INVIATO, VALIDATO, RIFIUTATO. Si puo rieseguire.
 sql < migrations/14_stati_certificato_semplificati.sql
+crea_se_manca richiesta_scambio migrations/15_richieste_scambio.sql
 echo 'Schema aggiornato. Documenti e commenti conservati; collegamenti ai servizi aggiornati.'
 sql -e 'SHOW TABLES'

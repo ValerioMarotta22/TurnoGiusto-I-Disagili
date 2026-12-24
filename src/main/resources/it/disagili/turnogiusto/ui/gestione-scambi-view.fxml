@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.GestioneScambiController"
+      spacing="14" style="-fx-padding: 24; -fx-background-color: #f6f9fc;">
+    <Label text="Scambi con caposala" style="-fx-font-size: 24; -fx-font-weight: bold; -fx-text-fill: #17365b;"/>
+    <Label text="Richieste accettate dal collega in cui almeno un caposala lascia il proprio servizio." wrapText="true"/>
+    <TableView fx:id="tabella" VBox.vgrow="ALWAYS" fixedCellSize="44">
+        <columns>
+            <TableColumn fx:id="primo" text="Richiedente" prefWidth="160"/>
+            <TableColumn fx:id="da" text="Turno offerto" prefWidth="210"/>
+            <TableColumn fx:id="secondo" text="Collega" prefWidth="160"/>
+            <TableColumn fx:id="a" text="Turno ricevuto" prefWidth="210"/>
+        </columns>
+        <placeholder><Label text="Nessuno scambio da valutare"/></placeholder>
+    </TableView>
+    <Label fx:id="messaggio" wrapText="true"/>
+    <HBox spacing="10" alignment="CENTER_RIGHT">
+        <Button text="Aggiorna" onAction="#aggiorna"/>
+        <Button fx:id="apri" text="Valuta scambio" onAction="#valuta" defaultButton="true"/>
+    </HBox>
+</VBox>

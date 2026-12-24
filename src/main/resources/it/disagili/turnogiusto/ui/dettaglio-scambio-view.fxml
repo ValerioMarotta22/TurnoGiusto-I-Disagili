@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.DettaglioScambioController"
+      spacing="14" prefWidth="650" prefHeight="590" style="-fx-padding: 20; -fx-background-color: #f6f9fc;">
+    <Label text="Valuta lo scambio" style="-fx-font-size: 23; -fx-text-fill: #17365b; -fx-font-weight: bold;"/>
+    <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent;">
+        <VBox spacing="12" style="-fx-padding: 12; -fx-background-color: white;">
+            <Label fx:id="riepilogo" wrapText="true"/>
+            <Separator/>
+            <Label text="Caposala dopo lo scambio" style="-fx-font-size: 16; -fx-font-weight: bold;"/>
+            <VBox fx:id="selettori" spacing="8"/>
+            <Label fx:id="avvisi" wrapText="true" style="-fx-text-fill: #884400;"/>
+            <CheckBox fx:id="conferma" text="Confermo di voler approvare anche con questi avvisi" wrapText="true"/>
+            <Separator/>
+            <Label text="Motivazione in caso di rifiuto"/>
+            <TextArea fx:id="motivo" prefRowCount="3" wrapText="true" promptText="Spiega ai dipendenti perché lo scambio non è possibile"/>
+        </VBox>
+    </ScrollPane>
+    <Label fx:id="errore" wrapText="true" style="-fx-text-fill: #a52b23;"/>
+    <HBox spacing="10" alignment="CENTER_RIGHT">
+        <Button text="Annulla" onAction="#chiudi" cancelButton="true"/>
+        <Button fx:id="rifiuta" text="Rifiuta richiesta" onAction="#rifiutaScambio" style="-fx-text-fill: #98211b;"/>
+        <Button fx:id="approva" text="Approva scambio" onAction="#approvaScambio" style="-fx-background-color: #225e95; -fx-text-fill: white;"/>
+    </HBox>
+</VBox>

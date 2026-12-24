@@ -27,5 +27,7 @@ public enum Funzione {
     /** Approvazione o rifiuto delle richieste da parte del titolare (US11). */
     VALUTA_RICHIESTE,
     /** Validazione o rifiuto dei certificati medici da parte del titolare (US15). */
-    VALIDA_CERTIFICATI
+    VALIDA_CERTIFICATI,
+    /** Decisioni riservate al titolare quando esce un caposala (US12). */
+    VALUTA_SCAMBI_CAPOSALA
 }
