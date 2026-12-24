@@ -142,6 +142,9 @@ class MainControllerPermessiTest {
                     .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow();
             turni.getItems().stream().filter(v -> "Sostituzioni".equals(v.getText()))
                     .findFirst().orElseThrow().fire();
+            // Il contenuto scorrevole viene montato quando JavaFX applica lo stile alla scena.
+            new javafx.scene.Scene(radice, 1000, 700);
+            radice.applyCss();
             assertNotNull(radice.lookup("#tabellaSostituzioni"));
             return null;
         });

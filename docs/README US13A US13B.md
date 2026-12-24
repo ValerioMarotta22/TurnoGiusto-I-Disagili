@@ -11,7 +11,7 @@ Il titolare può coprire un'assenza o un imprevisto su un piano già salvato. Il
 | Configurazione | Risultato |
 |---|---|
 | **TurnoGiusto US13** | Avvia JavaFX tramite `Launcher` e mostra la schermata di accesso. |
-| **Test US13A US13B** | Esegue le 21 prove dedicate e le 18 prove di menu e autorizzazioni. |
+| **Test US13A US13B** | Esegue le 23 prove dedicate e le 18 prove di menu e autorizzazioni. |
 | **Tutti i test (JUnit)** | Esegue l'intero pacchetto del progetto. |
 
 Le configurazioni partono dalla cartella del progetto. Il file personale `.env` deve indicare la porta pubblicata da Docker Desktop, ad esempio `MYSQL_PORT=3307` per `127.0.0.1:3307 → 3306`. Le variabili d'ambiente di IntelliJ hanno precedenza sul file. Se il PC ha anche un server MySQL locale, controlla la porta prima di avviare i test.
@@ -41,6 +41,8 @@ La 15 crea una sola tabella se manca. Si può ripetere sullo stesso volume e con
 4. Seleziona l'assegnazione e premi **Trova sostituto**. Leggi il nome proposto, il monte ore di contratto e i minuti previsti prima e dopo il cambio.
 5. Con una proposta ordinaria premi **Assegna e salva**. In emergenza il pulsante si abilita solo dopo aver spuntato l'autorizzazione per i minuti extra indicati. **Annulla proposta**, il cambio di riga e il cambio di data cancellano il consenso.
 6. Ricarica la settimana in **Modifica piano settimanale** oppure accedi come dipendente e apri **I miei turni**. Il turno è passato al sostituto. Se usciva il caposala, riassegna separatamente l'incarico in **Modifica piano**.
+
+Nelle finestre basse scorri la pagina per raggiungere la conferma. Se lo spazio in larghezza è limitato, puoi scorrere le colonne della tabella e i pulsanti di conferma si dispongono su due righe. Durante una ricerca o un salvataggio il messaggio indica che la verifica è in corso. I comandi si riattivano al termine per evitare richieste doppie.
 
 ![Il titolare vede l'assenza, il sostituto e le quattro ore da autorizzare](US13-sostituzioni.png)
 
@@ -98,4 +100,6 @@ Per ripetere le verifiche dal terminale di IntelliJ con il Maven Wrapper del pro
 .\mvnw.cmd test
 ```
 
-Le 21 nuove prove coprono modello, scelta ordinaria e di emergenza, riposi confinanti, fasce notturne, quota part-time, permessi, anteprime scadute e interfaccia JavaFX. Le prove MySQL controllano anche la rilettura da **I miei turni**, la conservazione dei festivi, la doppia conferma simultanea e il rollback dopo una scrittura.
+Le 23 nuove prove coprono modello, scelta ordinaria e di emergenza, riposi confinanti, fasce notturne, quota part-time, permessi, anteprime scadute e interfaccia JavaFX. Le prove MySQL controllano anche la rilettura da **I miei turni**, la conservazione dei festivi, la doppia conferma simultanea e il rollback dopo una scrittura.
+
+I test JavaFX ridimensionano l'area della pagina da 1000×660 a 360×390 e poi la riportano alla dimensione iniziale. Verificano che i pulsanti e la casella di consenso restino raggiungibili. Un'altra prova tiene in attesa il servizio e controlla che JavaFX continui a elaborare eventi e che un doppio clic avvii una sola ricerca.

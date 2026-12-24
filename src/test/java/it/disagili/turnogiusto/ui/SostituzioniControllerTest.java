@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -62,6 +63,8 @@ class SostituzioniControllerTest {
             loader.setControllerFactory(tipo -> new SostituzioniController(service, titolare));
             vista = loader.load();
             new Scene(vista, 1000, 660);
+            vista.applyCss();
+            vista.layout();
             ((DatePicker) vista.lookup("#data")).setValue(lunedi.plusDays(3));
             pulsante("carica").fire();
             return null;
@@ -87,6 +90,95 @@ class SostituzioniControllerTest {
             return null;
         });
         attendi();
+    }
+
+    @Test void ancheInUnaFinestraPiccolaSiRaggiungonoTuttiIComandiDiEmergenza() throws Exception {
+        apri(new Simulazione());
+        cerca(0);
+        suJavaFx(() -> {
+            ScrollPane pagina = (ScrollPane) vista;
+            for (int[] dimensioni : List.of(new int[]{1000, 660}, new int[]{800, 510},
+                    new int[]{640, 390}, new int[]{360, 390}, new int[]{1000, 660})) {
+                pagina.resize(dimensioni[0], dimensioni[1]);
+                pagina.setVvalue(pagina.getVmin());
+                pagina.applyCss();
+                pagina.layout();
+                assertTrue(pagina.getContent().getLayoutBounds().getWidth() <= pagina.getViewportBounds().getWidth() + 1);
+                verificaComandoVisibile(pulsante("carica"));
+                verificaComandoVisibile(pulsante("cerca"));
+                if (dimensioni[0] < 900) {
+                    assertEquals(TableView.UNCONSTRAINED_RESIZE_POLICY, tabella().getColumnResizePolicy());
+                } else {
+                    assertEquals(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN, tabella().getColumnResizePolicy());
+                }
+                // Raggiungiamo i pulsanti con lo scorrimento normale, senza modificare il contenuto.
+                pagina.setVvalue(pagina.getVmax());
+                pagina.layout();
+                verificaComandoVisibile(consenso());
+                verificaComandoVisibile(pulsante("assegna"));
+                verificaComandoVisibile(pulsante("annulla"));
+                assertTrue(pulsante("assegna").isDisabled());
+                consenso().fire();
+                assertFalse(pulsante("assegna").isDisabled());
+                consenso().fire();
+            }
+            return null;
+        });
+    }
+
+    private void verificaComandoVisibile(ButtonBase comando) {
+        var area = comando.localToScene(comando.getLayoutBounds());
+        String descrizione = comando.getText() + " in " + vista.getLayoutBounds() + " " + area;
+        assertTrue(comando.isVisible() && area.getMinX() >= 0 && area.getMinY() >= 0, descrizione);
+        assertTrue(area.getMaxX() <= vista.getLayoutBounds().getWidth()
+                && area.getMaxY() <= vista.getLayoutBounds().getHeight(), descrizione);
+        if (!comando.isWrapText()) assertTrue(comando.getWidth() + 1 >= comando.prefWidth(-1), descrizione);
+        assertTrue(comando.getHeight() + 1 >= comando.prefHeight(comando.getWidth()), descrizione);
+    }
+
+    @Test void duranteLaRicercaIlThreadGraficoRispondeEIlDoppioClicNonRipeteLaRichiesta() throws Exception {
+        var avviata = new CountDownLatch(1);
+        var continua = new CountDownLatch(1);
+        var ricerche = new AtomicInteger();
+        apri(new Simulazione() {
+            @Override public Optional<PropostaSostituzione> cerca(Utente u, PostoAssegnato posto) {
+                ricerche.incrementAndGet();
+                avviata.countDown();
+                try {
+                    assertTrue(continua.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(e);
+                }
+                return super.cerca(u, posto);
+            }
+        });
+        try {
+            suJavaFx(() -> {
+                tabella().getSelectionModel().selectFirst();
+                pulsante("cerca").fire();
+                return null;
+            });
+            assertTrue(avviata.await(5, TimeUnit.SECONDS));
+            // Una seconda azione JavaFX deve terminare mentre il servizio è ancora in attesa.
+            suJavaFx(() -> {
+                for (String id : List.of("carica", "cerca", "assegna", "annulla")) {
+                    assertTrue(pulsante(id).isDisabled(), id);
+                }
+                pulsante("cerca").fire();
+                assertTrue(testo("messaggio").getText().contains("in corso"));
+                return null;
+            });
+        } finally {
+            continua.countDown();
+        }
+        attendi();
+        suJavaFx(() -> {
+            assertEquals(1, ricerche.get());
+            assertFalse(pulsante("cerca").isDisabled());
+            assertTrue(consenso().isVisible());
+            return null;
+        });
     }
 
     @Test void emergenzaMostraMinutiRichiedeConsensoESalvaUnaSolaVolta() throws Exception {

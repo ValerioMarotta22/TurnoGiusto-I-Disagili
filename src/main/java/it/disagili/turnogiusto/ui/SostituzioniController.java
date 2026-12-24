@@ -62,7 +62,14 @@ public class SostituzioniController {
                         ? "-fx-background-color: #fce8e6; -fx-text-fill: #932621; -fx-font-weight: bold;" : "");
             }
         });
-        tabellaSostituzioni.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // Se le colonne non entrano, la tabella scorre in orizzontale. Restano leggibili
+        // anche il giorno di fine dei turni notturni e lo stato dell'assenza.
+        double larghezzaColonne = tabellaSostituzioni.getColumns().stream()
+                .mapToDouble(TableColumn::getPrefWidth).sum();
+        tabellaSostituzioni.widthProperty().addListener((o, prima, ora) ->
+                tabellaSostituzioni.setColumnResizePolicy(ora.doubleValue() >= larghezzaColonne
+                        ? TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+                        : TableView.UNCONSTRAINED_RESIZE_POLICY));
         tabellaSostituzioni.getSelectionModel().selectedItemProperty().addListener((o, prima, scelta) -> {
             azzeraProposta();
             if (scelta != null) messaggio.setText(scelta.caposala()
