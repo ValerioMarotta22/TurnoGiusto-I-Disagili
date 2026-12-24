@@ -3,7 +3,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <!-- Nelle finestre basse il contenuto scorre senza schiacciare i comandi di conferma. -->
-<ScrollPane fitToWidth="true" fitToHeight="true" stylesheets="@disponibilita.css"
+<ScrollPane fx:id="pagina" fitToWidth="true" fitToHeight="true" stylesheets="@disponibilita.css"
             xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="it.disagili.turnogiusto.ui.SostituzioniController">
   <VBox spacing="10" minWidth="300" styleClass="pagina">

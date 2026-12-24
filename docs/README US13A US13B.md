@@ -58,7 +58,9 @@ L'ordine di scelta adottato è il seguente.
 2. Se serve lo straordinario, chi aggiunge meno minuti extra.
 3. A parità di extra, chi ha meno minuti già pianificati. In caso di ulteriore parità prevale l'ID più basso per rendere la scelta ripetibile.
 
-Se nessuno è idoneo, la schermata lo segnala e il piano resta invariato. La sostituzione riguarda un solo posto già occupato e copre l'intero turno. Per i posti scoperti si usa la modifica del piano.
+Se nessuno è idoneo anche considerando lo straordinario, la schermata mostra in rosso il messaggio «Nessun sostituto può coprire questo turno rispettando i vincoli contrattuali». La casella di autorizzazione resta nascosta e il piano rimane invariato. Se l'unico ostacolo è il monte ore settimanale, compare invece la proposta con i minuti extra da autorizzare.
+
+La sostituzione riguarda un solo posto già occupato e copre l'intero turno. Per i posti scoperti si usa la modifica del piano.
 
 ## US13B — Come si calcola lo straordinario
 

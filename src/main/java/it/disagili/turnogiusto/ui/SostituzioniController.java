@@ -26,6 +26,7 @@ import java.util.function.Function;
 public class SostituzioniController {
     private static final DateTimeFormatter GIORNO = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.ITALIAN);
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    @FXML private ScrollPane pagina;
     @FXML private DatePicker data;
     @FXML private TableView<PostoAssegnato> tabellaSostituzioni;
     @FXML private Label periodo, dettaglio, ore, messaggio;
@@ -72,7 +73,8 @@ public class SostituzioniController {
                         : TableView.UNCONSTRAINED_RESIZE_POLICY));
         tabellaSostituzioni.getSelectionModel().selectedItemProperty().addListener((o, prima, scelta) -> {
             azzeraProposta();
-            if (scelta != null) messaggio.setText(scelta.caposala()
+            if (scelta == null) messaggio.setText("Seleziona la persona da sostituire.");
+            else messaggio.setText(scelta.caposala()
                     ? "L'incarico di caposala va riassegnato da Modifica piano."
                     : "Premi Trova sostituto per verificare il piano aggiornato.");
         });
@@ -115,6 +117,7 @@ public class SostituzioniController {
 
     private void azzeraProposta() {
         proposta = null;
+        messaggio.getStyleClass().remove("errore");
         autorizza.setSelected(false);
         autorizza.setVisible(false);
         autorizza.setManaged(false);
@@ -142,7 +145,15 @@ public class SostituzioniController {
         azzeraProposta();
         esegui(() -> service.cerca(utente, posto), risultato -> {
             if (risultato.isEmpty()) {
-                messaggio.setText("Nessun sostituto idoneo, anche con straordinario. Il piano resta invariato.");
+                // La ricerca include già chi può subentrare con lo straordinario autorizzato.
+                messaggio.setText("Nessun sostituto può coprire questo turno rispettando i vincoli contrattuali. "
+                        + "Anche con lo straordinario restano obbligatori il giorno libero settimanale "
+                        + "e le 11 ore di riposo tra i turni. Il piano resta invariato.");
+                messaggio.getStyleClass().add("errore");
+                // Prima di scorrere, calcola l'altezza del messaggio su più righe.
+                pagina.applyCss();
+                pagina.layout();
+                pagina.setVvalue(pagina.getVmax());
                 return;
             }
             proposta = risultato.get();
@@ -154,7 +165,7 @@ public class SostituzioniController {
             autorizza.setText("Autorizzo " + durata(proposta.minutiStraordinario()) + " di straordinario in emergenza");
             autorizza.setManaged(extra);
             autorizza.setVisible(extra);
-            messaggio.setText((extra ? "Nessun sostituto entro il monte ore. Serve la tua autorizzazione."
+            messaggio.setText((extra ? "Il sostituto supera il monte ore settimanale. Per procedere, autorizza lo straordinario."
                     : "Sostituzione ordinaria. Premi Assegna e salva per aggiornare il piano.")
                     + (posto.caposala() ? " Riassegna anche l'incarico di caposala da Modifica piano." : ""));
         });

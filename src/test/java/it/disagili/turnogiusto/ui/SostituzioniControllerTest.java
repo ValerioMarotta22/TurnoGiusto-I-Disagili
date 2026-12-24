@@ -256,16 +256,43 @@ class SostituzioniControllerTest {
         });
     }
 
-    @Test void nessunCandidatoNonConsenteDiAssegnare() throws Exception {
+    @Test void nessunCandidatoMostraErroreSuiVincoliMaIlSoloStraordinarioRestaAutorizzabile() throws Exception {
         apri(new Simulazione() {
             @Override public Optional<PropostaSostituzione> cerca(Utente u, PostoAssegnato p) {
-                return Optional.empty();
+                return p == pranzo ? Optional.empty() : super.cerca(u, p);
             }
+        });
+        suJavaFx(() -> {
+            vista.resize(360, 390);
+            vista.applyCss();
+            vista.layout();
+            return null;
+        });
+        cerca(1);
+        suJavaFx(() -> {
+            vista.applyCss();
+            vista.layout();
+            var avviso = testo("messaggio");
+            assertTrue(avviso.getText().contains("Nessun sostituto"));
+            assertTrue(avviso.getText().contains("vincoli contrattuali"));
+            assertTrue(avviso.getText().contains("11 ore di riposo"));
+            assertTrue(avviso.getText().contains("giorno libero settimanale"));
+            assertTrue(avviso.getStyleClass().contains("errore"));
+            var area = avviso.localToScene(avviso.getLayoutBounds());
+            assertTrue(area.getMinY() >= 0 && area.getMaxY() <= vista.getLayoutBounds().getHeight(), area.toString());
+            assertFalse(consenso().isVisible());
+            assertTrue(pulsante("assegna").isDisabled());
+            assertEquals(0, salvataggi.get());
+            return null;
         });
         cerca(0);
         suJavaFx(() -> {
-            assertTrue(testo("messaggio").getText().contains("Nessun sostituto"));
+            assertFalse(testo("messaggio").getStyleClass().contains("errore"));
+            assertTrue(testo("messaggio").getText().contains("autorizza lo straordinario"));
+            assertTrue(consenso().isVisible());
             assertTrue(pulsante("assegna").isDisabled());
+            consenso().fire();
+            assertFalse(pulsante("assegna").isDisabled());
             return null;
         });
     }
