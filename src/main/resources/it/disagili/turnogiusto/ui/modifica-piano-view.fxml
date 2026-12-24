@@ -18,7 +18,7 @@
     <Label text="Modifica piano settimanale" styleClass="titolo"/>
 
     <!-- SCELTA DELLA SETTIMANA: basta un giorno qualsiasi, il programma trova il lunedì. -->
-    <HBox spacing="10" alignment="CENTER_LEFT">
+    <FlowPane hgap="10" vgap="6" alignment="CENTER_LEFT">
         <Label text="Un giorno della settimana"/>
         <DatePicker fx:id="settimana" editable="false" prefWidth="145" accessibleText="Un giorno della settimana"/>
         <Button fx:id="carica" text="Carica piano" onAction="#onCarica" styleClass="principale"/>
@@ -26,7 +26,7 @@
         <!-- Compare solo se la settimana non ha ancora un piano salvato. -->
         <Button fx:id="genera" text="Genera piano di base" onAction="#onGenera" visible="false" managed="false"/>
         <Label fx:id="intervallo" styleClass="nota"/>
-    </HBox>
+    </FlowPane>
 
     <!-- GIORNI FESTIVI: si scelgono prima di generare la bozza e si salvano con il piano. -->
     <HBox spacing="10" alignment="CENTER_LEFT">
@@ -83,14 +83,14 @@
     <!-- PANNELLO DI MODIFICA: disattivato finché non si sceglie una riga della tabella. -->
     <VBox fx:id="pannelloModifica" spacing="8" disable="true">
         <Label text="Modifica la riga selezionata" styleClass="sottotitolo"/>
-        <HBox spacing="10" alignment="CENTER_LEFT">
+        <FlowPane hgap="10" vgap="6" alignment="CENTER_LEFT">
             <Label text="Sostituisci"/>
             <ComboBox fx:id="daSostituire" prefWidth="190" promptText="chi esce" accessibleText="Persona da sostituire"/>
             <Label text="con"/>
             <ComboBox fx:id="nuovaPersona" prefWidth="190" promptText="chi entra" accessibleText="Nuova persona"/>
             <Button fx:id="sostituisci" text="Sostituisci" onAction="#onSostituisci" styleClass="principale" disable="true"/>
             <Button fx:id="copriPosto" text="Copri un posto scoperto" onAction="#onCopriPosto" disable="true"/>
-        </HBox>
+        </FlowPane>
         <Label text="Sostituti: stesso ruolo, contratto e disponibilità validi, nessuna assenza o sovrapposizione."
                styleClass="nota" wrapText="true"/>
     </VBox>

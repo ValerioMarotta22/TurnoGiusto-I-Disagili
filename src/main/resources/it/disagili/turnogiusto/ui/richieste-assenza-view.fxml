@@ -33,8 +33,8 @@
     </HBox>
     <TableView fx:id="tabella" minHeight="160" VBox.vgrow="ALWAYS"/>
     <HBox spacing="10" alignment="CENTER_LEFT">
-        <Button fx:id="modifica" text="Modifica richiesta" onAction="#onModifica" disable="true"/>
-        <Button fx:id="elimina" text="Elimina richiesta" onAction="#onElimina" disable="true"/>
+        <Button fx:id="modifica" text="Modifica richiesta" onAction="#onModifica" minWidth="-Infinity" disable="true"/>
+        <Button fx:id="elimina" text="Elimina richiesta" onAction="#onElimina" minWidth="-Infinity" disable="true"/>
         <Label text="Puoi modificare o eliminare richieste in attesa o rifiutate. Solo le approvate sono bloccate." wrapText="true"/>
     </HBox>
     <Label fx:id="messaggio" wrapText="true" styleClass="stato"/>

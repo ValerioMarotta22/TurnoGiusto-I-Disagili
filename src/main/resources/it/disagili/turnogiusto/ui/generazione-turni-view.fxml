@@ -14,14 +14,14 @@
 
     <Label text="Genera piano settimanale" styleClass="titolo"/>
     <VBox fx:id="impostazioni" spacing="10" minHeight="-Infinity">
-        <HBox spacing="10" alignment="CENTER_LEFT">
+        <FlowPane hgap="10" vgap="6" alignment="CENTER_LEFT">
             <Label text="Lunedì della settimana"/>
             <DatePicker fx:id="settimana" editable="false" prefWidth="145" accessibleText="Lunedì della settimana"/>
             <Button fx:id="genera" text="Genera bozza" onAction="#onGenera" styleClass="principale"/>
             <!-- Salva la bozza con i festivi: si ritrova in Turni - Modifica piano. -->
             <Button fx:id="salvaBozza" text="Salva bozza" onAction="#onSalvaBozza" disable="true"/>
             <Button fx:id="visualizzaCaposala" text="Visualizza caposala" onAction="#onVisualizzaCaposala" disable="true"/>
-        </HBox>
+        </FlowPane>
         <HBox spacing="10" alignment="CENTER_LEFT">
             <!-- Il controller legge gli orari condivisi per ruolo, senza duplicarli nel FXML. -->
             <Label fx:id="orarioPranzo" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
@@ -40,7 +40,7 @@
         <Label fx:id="dettagliCopertura" wrapText="true" maxWidth="Infinity" styleClass="dettagli-copertura"/>
     </ScrollPane>
 
-    <TreeTableView fx:id="tabella" styleClass="piano-generato" showRoot="false" VBox.vgrow="ALWAYS">
+    <TreeTableView fx:id="tabella" styleClass="piano-generato" showRoot="false" minHeight="145" VBox.vgrow="ALWAYS">
         <columnResizePolicy>
             <TreeTableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
         </columnResizePolicy>

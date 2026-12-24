@@ -12,6 +12,8 @@ public enum Funzione {
     GENERA_PIANO,
     /** Modifica del piano settimanale (US-06B). */
     MODIFICA_PIANO,
+    /** Sostituzioni sul piano salvato e autorizzazione degli straordinari (US13A/B). */
+    SOSTITUZIONI,
     /** Le proprie fasce di disponibilita' (solo i dipendenti part-time). */
     LE_MIE_DISPONIBILITA,
     /** I propri turni della settimana. */

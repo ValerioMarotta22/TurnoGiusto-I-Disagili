@@ -133,10 +133,21 @@ class MainControllerPermessiTest {
         apriComplessivamente(TITOLARE);
 
         assertEquals(List.of("Dipendenti", "Disponibilità", "Fabbisogno", "Turni", "Richieste ferie e permessi", "Certificati medici", "Account"), menu());
-        // nel menu Turni ci sono generazione, modifica e confronto
+        // Nel menu Turni ci sono generazione, modifica, sostituzioni e confronto.
         int voci = suJavaFx(() -> ((MenuBar) radice.getTop()).getMenus().stream()
                 .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow().getItems().size());
-        assertEquals(3, voci);
+        assertEquals(4, voci);
+        suJavaFx(() -> {
+            var turni = ((MenuBar) radice.getTop()).getMenus().stream()
+                    .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow();
+            turni.getItems().stream().filter(v -> "Sostituzioni".equals(v.getText()))
+                    .findFirst().orElseThrow().fire();
+            // Il contenuto scorrevole viene montato quando JavaFX applica lo stile alla scena.
+            new javafx.scene.Scene(radice, 1000, 700);
+            radice.applyCss();
+            assertNotNull(radice.lookup("#tabellaSostituzioni"));
+            return null;
+        });
     }
 
     @Test
@@ -173,7 +184,7 @@ class MainControllerPermessiTest {
 
             for (String gestore : List.of("apriGenerazioneTurni", "apriModificaPiano", "apriDipendenti",
                     "apriFabbisogno", "apriDisponibilita", "apriConfrontoEquita", "apriValutazioneRichieste",
-                    "apriValidazioneCertificati")) {
+                    "apriValidazioneCertificati", "apriSostituzioni")) {
                 assertEquals("Non hai i permessi per aprire questa sezione.", provaAdAprire(gestore), gestore);
             }
         }
