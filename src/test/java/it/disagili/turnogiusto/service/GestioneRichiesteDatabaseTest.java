@@ -119,7 +119,9 @@ class GestioneRichiesteDatabaseTest extends DatabaseDisponibilitaSupport {
             var altro = new Utente(2, "altro", TipoUtente.DIPENDENTE, sara, "Sara Test", true);
             assertThrows(IllegalStateException.class, () -> service.modifica(altro, id, inizio, inizio.plusDays(2), "Altrui"));
             assertThrows(IllegalStateException.class, () -> service.elimina(altro, id));
-            service.modifica(io(), id, inizio.plusDays(3), inizio.plusDays(4), "Nuovo periodo");
+            // Il secondo reinvio non deve occupare le ferie già approvate nel primo giro.
+            var dal = inizio.plusDays(tipo == TipoAssenza.FERIE ? 3 : 4);
+            service.modifica(io(), id, dal, dal.plusDays(1), "Nuovo periodo");
             var nuova = rileggi(id);
             assertEquals(id, nuova.id());
             assertEquals(tipo, nuova.tipo());

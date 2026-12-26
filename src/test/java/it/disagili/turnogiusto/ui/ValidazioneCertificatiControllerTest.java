@@ -30,6 +30,10 @@ class ValidazioneCertificatiControllerTest {
     private static final LocalDate GIORNO = LocalDate.of(2027, 1, 11);
 
     private static class ServiceFinto extends ValidazioneCertificatiService {
+        ServiceFinto() { this(GIORNO); }
+        ServiceFinto(LocalDate oggi) {
+            super(java.time.Clock.fixed(oggi.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
+        }
         final List<String> chiamate = new ArrayList<>();
         List<Voce> voci = List.of(
                 voce(1, StatoCertificato.INVIATO, "Anna Neri", "Leggibile"),
@@ -67,6 +71,25 @@ class ValidazioneCertificatiControllerTest {
     private static String cella(FXMLLoader loader, String colonna, int riga) {
         TableColumn<?, ?> c = elemento(loader, colonna);
         return (String) c.getCellData(riga);
+    }
+
+    @Test
+    void scadutoRestaConsultabileEMantieneLeDecisioniPrecedenti() throws Exception {
+        var servizio = new ServiceFinto(GIORNO.plusDays(2));
+        var loader = apri(servizio, TITOLARE);
+        suJavaFx(() -> {
+            TableView<Voce> tabella = elemento(loader, "tabella");
+            tabella.getSelectionModel().selectFirst();
+            assertEquals("Scaduto", cella(loader, "statoColonna", 0));
+            assertEquals("Validato", cella(loader, "statoColonna", 1));
+            Button valida = elemento(loader, "valida");
+            assertTrue(valida.isDisabled());
+            assertTrue(((Button) elemento(loader, "rifiuta")).isDisabled());
+            assertFalse(((Button) elemento(loader, "scarica")).isDisabled());
+            valida.fire();
+            assertTrue(servizio.chiamate.isEmpty());
+            return null;
+        });
     }
 
     @Test

@@ -56,6 +56,12 @@ public class RichiestaMalattiaFormController {
     @FXML private void initialize() {
         // Date non editabili a mano: evita discrepanze tra testo e valore del DatePicker.
         dataInizio.setEditable(false);
+        dataInizio.setDayCellFactory(calendario -> new DateCell() {
+            @Override public void updateItem(java.time.LocalDate giorno, boolean vuota) {
+                super.updateItem(giorno, vuota);
+                setDisable(vuota || giorno == null || !service.inizioConsentito(giorno));
+            }
+        });
         dataFine.setEditable(false);
     }
 
@@ -114,8 +120,8 @@ public class RichiestaMalattiaFormController {
             completato = true; // Impedisce di inviare nuovamente lo stesso modulo.
             aggiornaControlli();
             annulla.setText("Chiudi");
-            messaggio.setText((richiestaDaProlungare == null ? "Richiesta n. " : "Proroga della richiesta n. ")
-                    + lavoro.getValue() + " inviata correttamente.");
+            messaggio.setText(richiestaDaProlungare == null
+                    ? "Richiesta inviata correttamente." : "Proroga inviata correttamente.");
         });
         lavoro.setOnFailed(e -> {
             occupato = false;

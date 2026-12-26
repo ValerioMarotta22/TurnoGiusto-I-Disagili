@@ -21,7 +21,28 @@ public class RichiestaAssenzaRepository {
     }
 
     public int inserisci(RichiestaAssenza richiesta) throws SQLException {
-        try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement("""
+        return salva(richiesta, false);
+    }
+
+    // Anche il reinvio di una richiesta rifiutata deve ripetere i controlli.
+    // Verifica e scrittura restano nella stessa transazione fino al commit.
+    private int salva(RichiestaAssenza richiesta, boolean modifica) throws SQLException {
+        try (Connection c = connessioni.apri()) {
+            c.setAutoCommit(false);
+            try {
+                ConflittiRichieste.assenza(c, richiesta, java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Rome")));
+                int risultato = modifica ? aggiorna(c, richiesta) : inserisci(c, richiesta);
+                c.commit();
+                return risultato;
+            } catch (SQLException | RuntimeException errore) {
+                try { c.rollback(); } catch (SQLException causa) { errore.addSuppressed(causa); }
+                throw errore;
+            }
+        }
+    }
+
+    private int inserisci(Connection c, RichiestaAssenza richiesta) throws SQLException {
+        try (PreparedStatement s = c.prepareStatement("""
                 INSERT INTO richiesta_assenza(dipendente_id, tipo, inizio, fine, motivo)
                 VALUES (?, ?, ?, ?, ?)
                 """, Statement.RETURN_GENERATED_KEYS)) {
@@ -63,7 +84,11 @@ public class RichiestaAssenzaRepository {
 
     /** Il controllo nello stesso UPDATE protegge anche da un'approvazione arrivata nel frattempo. */
     public boolean modificaSeNonApprovata(RichiestaAssenza richiesta) throws SQLException {
-        try (Connection c = connessioni.apri(); PreparedStatement s = c.prepareStatement("""
+        return salva(richiesta, true) == 1;
+    }
+
+    private int aggiorna(Connection c, RichiestaAssenza richiesta) throws SQLException {
+        try (PreparedStatement s = c.prepareStatement("""
                 UPDATE richiesta_assenza SET inizio = ?, fine = ?, motivo = ?, stato = 'IN_ATTESA',
                     nota_valutazione = '', valutata_il = NULL, valutata_da = NULL
                 WHERE id = ? AND dipendente_id = ? AND stato IN ('IN_ATTESA', 'RIFIUTATA')
@@ -73,7 +98,7 @@ public class RichiestaAssenzaRepository {
             s.setString(3, richiesta.motivo());
             s.setInt(4, richiesta.id());
             s.setInt(5, richiesta.dipendenteId());
-            return s.executeUpdate() == 1;
+            return s.executeUpdate();
         }
     }
 

@@ -58,12 +58,14 @@ class ValutazioneRichiesteDatabaseTest extends DatabaseDisponibilitaSupport {
 
     @Test void approvaFerieEPermessiERendeVisibileLEsitoAlDipendente() throws Exception {
         for (TipoAssenza tipo : List.of(TipoAssenza.FERIE, TipoAssenza.PERMESSO)) {
-            int id = invia(tipo);
+            // Stesso dipendente, periodi distinti per poter approvare entrambe le richieste.
+            var dal = tipo == TipoAssenza.FERIE ? inizio : inizio.plusDays(1);
+            int id = invio.invia(dipendente(), tipo, dal, dal.plusDays(1), "Motivo");
             assertTrue(valutazione.richieste(titolare).stream().anyMatch(r -> r.id() == id));
             valutazione.valuta(titolare, id, StatoRichiestaAssenza.APPROVATA, "Concesso");
             assertEquals(StatoRichiestaAssenza.APPROVATA, rileggi(id).stato());
             assertEquals("Concesso", rileggi(id).notaValutazione());
-            var assenze = new AssenzaService().trovaPerDipendente(mario, inizio, inizio.plusDays(1));
+            var assenze = new AssenzaService().trovaPerDipendente(mario, dal, dal.plusDays(1));
             assertEquals(1, assenze.stream().filter(a -> a.tipo() == tipo && a.riferimentoId() == id).count());
             assertThrows(IllegalStateException.class,
                     () -> valutazione.valuta(titolare, id, StatoRichiestaAssenza.RIFIUTATA, "Ripetizione"));

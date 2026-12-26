@@ -20,7 +20,7 @@ class RichiestaMalattiaRepositoryTest {
     @Test
     void prorogaRileggeConBloccoEConfermaSoloDopoControlloEInserimento() throws Exception {
         // Simulazione JDBC: dimostra ordine, filtro e rollback richiesto, non il lock reale MySQL.
-        for (String caso : List.of("ok", "altrui", "nonValida", "errorePdf")) {
+        for (String caso : List.of("ok", "altrui", "nonValida", "errorePdf", "sovrapposta")) {
             var eventi = new ArrayList<String>();
             var connessione = JdbcSimulato.proxy(Connection.class, (o, m, a) -> {
                 switch (m.getName()) {
@@ -28,6 +28,10 @@ class RichiestaMalattiaRepositoryTest {
                     case "commit", "rollback", "close": eventi.add(m.getName()); return null;
                     case "prepareStatement":
                         String sql = (String) a[0];
+                        if (sql.contains(" AS conflitto")) return periodoLibero();
+                        if (sql.startsWith("SELECT id FROM dipendente") || sql.startsWith("SELECT m.richiesta_id")) {
+                            return controllo(sql, caso.equals("sovrapposta") ? 1 : 0, eventi);
+                        }
                         boolean richiesta = sql.startsWith("SELECT titolo");
                         boolean inserimento = sql.contains("INSERT INTO");
                         if (richiesta) {
@@ -75,7 +79,8 @@ class RichiestaMalattiaRepositoryTest {
             });
             var repository = new RichiestaMalattiaRepository(() -> connessione);
             org.junit.jupiter.api.function.Executable operazione = () -> repository.aggiungiProroga(
-                    42, 5, richiesta().certificati().getFirst(), INVIO, corrente -> {
+                    42, 5, new CertificatoMalattia(INVIO.toLocalDate().plusDays(1), INVIO.toLocalDate().plusDays(2),
+                            "proroga.pdf", new byte[]{1}), INVIO, corrente -> {
                         eventi.add("verifica");
                         assertEquals("vecchio.pdf", corrente.certificati().getFirst().nomeFile());
                         assertEquals(it.disagili.turnogiusto.model.StatoCertificato.RIFIUTATO,
@@ -85,7 +90,8 @@ class RichiestaMalattiaRepositoryTest {
                     });
             if (caso.equals("ok")) {
                 assertDoesNotThrow(operazione);
-                assertEquals(List.of("blocca", "leggiDocumenti", "verifica", "inserisci", "collega", "commit", "close"), eventi);
+                assertEquals(List.of("dipendente", "blocca", "leggiDocumenti", "verifica", "periodi",
+                        "inserisci", "collega", "commit", "close"), eventi);
             } else {
                 assertThrows(Exception.class, operazione);
                 assertFalse(eventi.contains("commit"));
@@ -232,8 +238,73 @@ class RichiestaMalattiaRepositoryTest {
         assertTrue(db.eventi.isEmpty());
     }
 
+    @Test void bloccaNuovaRichiestaDuranteCertificatoAttivoAncheSeIniziaDomani() {
+        var db = new JdbcSimulato();
+        db.giornoCoperto = 0;
+        var domani = INVIO.toLocalDate().plusDays(1);
+        var nuova = new RichiestaMalattia(5, "Nuova", List.of(new CertificatoMalattia(
+                domani, domani.plusDays(1), "nuovo.pdf", new byte[]{1})));
+        var errore = assertThrows(IllegalArgumentException.class,
+                () -> new RichiestaMalattiaRepository(db::apri).salvaNuova(nuova, INVIO));
+        assertTrue(errore.getMessage().contains("Prolunga"));
+        assertEquals(List.of("dipendente", "periodi"), db.controlli);
+        assertEquals(List.of("apri", "auto:false", "rollback", "chiudi"), db.eventi);
+    }
+
+    @Test void ancheUnSoloGiornoFuturoInComuneBloccaLInvio() {
+        var db = new JdbcSimulato();
+        db.giornoCoperto = 2;
+        var errore = assertThrows(IllegalArgumentException.class,
+                () -> new RichiestaMalattiaRepository(db::apri).salvaNuova(richiesta(), INVIO));
+        assertTrue(errore.getMessage().contains("sovrappone"));
+        assertTrue(db.eventi.contains("rollback"));
+    }
+
+    // Simula un certificato di un giorno della richiesta 42. Nessun PDF viene letto.
+    private static PreparedStatement controllo(String sql, Integer giorno, List<String> controlli) {
+        boolean blocco = sql.startsWith("SELECT id FROM dipendente");
+        assertTrue(sql.contains("FOR UPDATE"));
+        var parametri = new HashMap<Integer, Object>();
+        return JdbcSimulato.proxy(PreparedStatement.class, (p, m, a) -> switch (m.getName()) {
+            case "setInt", "setObject" -> { parametri.put((Integer) a[0], a[1]); yield null; }
+            case "executeQuery" -> {
+                assertEquals(5, parametri.get(1));
+                controlli.add(blocco ? "dipendente" : "periodi");
+                if (!blocco) {
+                    assertTrue(sql.contains("m.stato IN ('INVIATO', 'VALIDATO')"));
+                    assertEquals(INVIO.toLocalDate(), parametri.get(2));
+                    assertEquals(INVIO.toLocalDate().plusDays(2), parametri.get(3));
+                }
+                int[] indice = {0};
+                yield JdbcSimulato.proxy(ResultSet.class, (r, metodo, valori) -> switch (metodo.getName()) {
+                    case "next" -> indice[0]++ == 0 && (blocco || giorno != null);
+                    case "getInt" -> 42;
+                    case "getObject" -> INVIO.toLocalDate().plusDays(giorno);
+                    case "close" -> null;
+                    default -> throw new AssertionError(metodo.getName());
+                });
+            }
+            case "close" -> null;
+            default -> throw new AssertionError(m.getName());
+        });
+    }
+
+    private static PreparedStatement periodoLibero() {
+        return JdbcSimulato.proxy(PreparedStatement.class, (p, m, a) -> switch (m.getName()) {
+            case "setObject", "close" -> null;
+            case "executeQuery" -> JdbcSimulato.proxy(ResultSet.class, (r, metodo, valori) -> switch (metodo.getName()) {
+                case "next" -> false;
+                case "close" -> null;
+                default -> throw new AssertionError(metodo.getName());
+            });
+            default -> throw new AssertionError(m.getName());
+        });
+    }
+
     /** Simula solo le operazioni JDBC necessarie; chiamate inattese fanno fallire il test. */
     private static class JdbcSimulato {
+        Integer giornoCoperto;
+        final List<String> controlli = new ArrayList<>();
         final List<String> eventi = new ArrayList<>();
         final Map<Integer, Object> parametriRichiesta = new HashMap<>();
         final Map<Integer, Object> parametriDocumento = new HashMap<>();
@@ -248,6 +319,10 @@ class RichiestaMalattiaRepositoryTest {
                     case "setAutoCommit": eventi.add("auto:" + args[0]); return null;
                     case "prepareStatement":
                         String sql = (String) args[0];
+                        if (sql.contains(" AS conflitto")) return periodoLibero();
+                        if (sql.startsWith("SELECT id FROM dipendente") || sql.startsWith("SELECT m.richiesta_id")) {
+                            return controllo(sql, giornoCoperto, controlli);
+                        }
                         if (sql.contains("INSERT INTO certificato_servizio")) {
                             return proxy(PreparedStatement.class, (o, m, a) -> switch (m.getName()) {
                                 case "setInt" -> { assertEquals(42, a[1]); yield null; }
