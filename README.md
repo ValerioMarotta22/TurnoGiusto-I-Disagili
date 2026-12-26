@@ -146,6 +146,11 @@ docker compose exec db mysql -uturnogiusto -pturnogiusto turnogiusto
 - Lo schema è allineato alle classi del pacchetto `model`: i valori degli ENUM del database sono i nomi delle enum Java (il test `DatabaseTest` controlla che coincidano). Se si aggiunge un valore a un'enum, va aggiunto anche allo schema, e viceversa.
 
 ### Aggiornare un database già esistente (migrazioni)
+Per US16 eseguire il comando di aggiornamento qui sotto prima di inviare o consultare gli scambi.
+La migrazione 17 aggiunge a `richiesta_scambio` gli incarichi dei due partecipanti al momento
+dell'invio. I valori precedenti restano `NULL` perché il piano può essere cambiato.
+US14 deve usare `RichiestaScambioRepository.inserisciSeLibera` per registrarli nella stessa transazione.
+
 Chi ha creato il database prima di un aggiornamento di `db/init` non riceve le modifiche, perché gli script partono solo alla prima creazione. Due strade:
 Per allineare le tabelle di Edoardo e Antonio **senza perdere i dati**, da PowerShell nella cartella del progetto:
 

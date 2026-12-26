@@ -137,7 +137,7 @@ class MainControllerPermessiTest {
             var turni = ((MenuBar) radice.getTop()).getMenus().stream()
                     .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow();
             assertEquals(5, turni.getItems().size());
-            assertTrue(turni.getItems().stream().anyMatch(v -> "Scambi con caposala".equals(v.getText())));
+            assertTrue(turni.getItems().stream().anyMatch(v -> "Scambi".equals(v.getText())));
             turni.getItems().stream().filter(v -> "Sostituzioni".equals(v.getText()))
                     .findFirst().orElseThrow().fire();
             // Il contenuto scorrevole viene montato quando JavaFX applica lo stile alla scena.

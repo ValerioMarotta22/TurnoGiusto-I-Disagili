@@ -295,7 +295,7 @@ public class MainController {
     @FXML
     private void apriScambiCaposala() {
         if (richiedi(Funzione.VALUTA_SCAMBI_CAPOSALA)) {
-            caricaSchermata("ui/gestione-scambi-view.fxml");
+            caricaSchermata("ui/scambi-titolare-view.fxml");
         }
     }
 
