@@ -56,6 +56,37 @@ public class RichiestaMalattiaRepository {
         return new RichiestaMalattia(dipendenteId, titolo, certificati);
     }
 
+    private void verificaPeriodo(Connection c, int dipendente, CertificatoMalattia nuovo,
+                                 LocalDateTime invio, Integer richiestaProrogata) throws SQLException {
+        var oggi = invio.toLocalDate();
+        ConflittiRichieste.certificato(c, dipendente, nuovo, invio, richiestaProrogata != null);
+        // Basta un giorno comune. Leggiamo solo le date, compresi i certificati
+        // futuri che potrebbero sovrapporsi a una proroga.
+        try (var s = c.prepareStatement("""
+                SELECT m.richiesta_id, m.data_inizio, m.data_fine
+                FROM richiesta_malattia r JOIN certificato_malattia m ON m.richiesta_id = r.id
+                WHERE r.dipendente_id = ? AND m.stato IN ('INVIATO', 'VALIDATO')
+                  AND m.data_fine >= ? AND m.data_inizio <= ?
+                FOR UPDATE
+                """)) {
+            s.setInt(1, dipendente);
+            s.setObject(2, oggi);
+            s.setObject(3, nuovo.dataFine());
+            try (var righe = s.executeQuery()) {
+                while (righe.next()) {
+                    var inizio = righe.getObject("data_inizio", java.time.LocalDate.class);
+                    var fine = righe.getObject("data_fine", java.time.LocalDate.class);
+                    if (!inizio.isAfter(oggi) && !Objects.equals(richiestaProrogata, righe.getInt("richiesta_id"))) {
+                        throw new IllegalArgumentException("Hai già un certificato attivo. Per estenderlo apri la richiesta e scegli Prolunga.");
+                    }
+                    if (!fine.isBefore(nuovo.dataInizio())) {
+                        throw new IllegalArgumentException("Il periodo si sovrappone a un certificato già inviato.");
+                    }
+                }
+            }
+        }
+    }
+
     /** Blocca la richiesta: due proroghe concorrenti devono rileggere lo storico in sequenza. */
     public void aggiungiProroga(int id, int dipendenteId, CertificatoMalattia proroga,
                                LocalDateTime dataInvio, java.util.function.Consumer<RichiestaMalattia> verifica)
@@ -66,8 +97,10 @@ public class RichiestaMalattiaRepository {
         try (var connessione = connessioni.apri()) {
             connessione.setAutoCommit(false);
             try {
+                ConflittiRichieste.bloccaDipendente(connessione, dipendenteId);
                 var corrente = leggiPersonale(connessione, id, dipendenteId, true);
                 verifica.accept(corrente);
+                verificaPeriodo(connessione, dipendenteId, proroga, dataInvio, id);
                 inserisciCertificato(connessione, id, proroga, dataInvio);
                 connessione.commit();
             } catch (SQLException | RuntimeException errore) {
@@ -170,6 +203,8 @@ public class RichiestaMalattiaRepository {
             connessione.setAutoCommit(false);
 
             try {
+                ConflittiRichieste.bloccaDipendente(connessione, richiesta.dipendenteId());
+                verificaPeriodo(connessione, richiesta.dipendenteId(), richiesta.certificati().getFirst(), dataInvio, null);
                 int richiestaId = inserisciRichiesta(
                         connessione,
                         richiesta,

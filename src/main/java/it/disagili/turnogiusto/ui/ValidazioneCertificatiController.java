@@ -56,8 +56,10 @@ public class ValidazioneCertificatiController {
         colonna(controlloColonna, v -> v.controllatoDa() == null
                 ? "Nessun controllo del caposala" : "Controllato da " + v.controllatoDa());
         colonna(notaColonna, v -> v.notaCaposala() == null ? "" : v.notaCaposala().replace("\n", "  |  "));
-        // Per il titolare un certificato inviato e' un certificato da validare: aspetta la sua decisione.
-        colonna(statoColonna, v -> v.stato() == StatoCertificato.INVIATO ? "Da validare" : StatoCertificatoTesto.di(v.stato()));
+        colonna(statoColonna, v -> {
+            if (servizio.scaduto(v)) return "Scaduto";
+            return v.stato() == StatoCertificato.INVIATO ? "Da validare" : StatoCertificatoTesto.di(v.stato());
+        });
         tabella.getSelectionModel().selectedItemProperty().addListener((o, prima, scelta) -> {
             motivo.setText(scelta == null || scelta.motivoRifiuto() == null ? "" : scelta.motivoRifiuto());
             commenti.setText(scelta == null || scelta.notaCaposala() == null ? "" : scelta.notaCaposala());
@@ -78,7 +80,7 @@ public class ValidazioneCertificatiController {
 
     private void aggiornaPulsanti() {
         Voce scelta = tabella.getSelectionModel().getSelectedItem();
-        boolean daValidare = scelta != null && scelta.stato() == StatoCertificato.INVIATO;
+        boolean daValidare = scelta != null && scelta.stato() == StatoCertificato.INVIATO && !servizio.scaduto(scelta);
         scarica.setDisable(scelta == null);
         valida.setDisable(!daValidare);
         rifiuta.setDisable(!daValidare);
@@ -89,7 +91,7 @@ public class ValidazioneCertificatiController {
     private void onAggiorna() {
         if (carica()) {
             messaggio.setText(tabella.getItems().isEmpty() ? ""
-                    : "Seleziona un certificato da validare. Salva una copia del documento per leggerlo.");
+                    : "Seleziona un certificato. I documenti scaduti sono disponibili in sola lettura.");
         }
     }
 
@@ -140,6 +142,8 @@ public class ValidazioneCertificatiController {
             boolean aggiornato = carica();
             messaggio.setText(riuscita + (aggiornato ? "" : " Elenco non aggiornato: premi Aggiorna."));
         } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
+            tabella.refresh();
+            aggiornaPulsanti();
             messaggio.setText(e.getMessage());
         } catch (SQLException e) {
             messaggio.setText("Valutazione non riuscita. Controlla il collegamento al database e aggiorna l'elenco.");

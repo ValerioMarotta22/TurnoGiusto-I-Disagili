@@ -83,6 +83,14 @@ class RichiestaScambioRepositoryTest {
         }
 
         PreparedStatement statement(String testo) {
+            if (testo.contains(" AS conflitto") || testo.startsWith("SELECT id FROM dipendente")) {
+                return simula(PreparedStatement.class, (p, m, args) -> switch (m.getName()) {
+                    case "setObject", "setInt", "close" -> null;
+                    case "executeQuery" -> risultato(testo.contains(" AS conflitto")
+                            ? List.of() : List.of(Map.of(1, 1)));
+                    default -> throw new AssertionError(m);
+                });
+            }
             sql.add(testo);
             var valori = new HashMap<Integer, Object>();
             parametri.add(valori);

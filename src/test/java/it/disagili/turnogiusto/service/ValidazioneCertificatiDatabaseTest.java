@@ -19,7 +19,8 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
     private final LocalDate lunedi = LocalDate.of(2027, 1, 11);
     private final byte[] pdf = "%PDF-1.4\nCertificato di prova".getBytes(StandardCharsets.UTF_8);
     private final RichiestaMalattiaRepository invii = new RichiestaMalattiaRepository();
-    private final ValidazioneCertificatiService validazione = new ValidazioneCertificatiService();
+    private final Clock ultimoGiorno = Clock.fixed(Instant.parse("2027-01-12T22:59:59Z"), ZoneId.of("Europe/Rome"));
+    private final ValidazioneCertificatiService validazione = new ValidazioneCertificatiService(ultimoGiorno);
     private Utente titolare;
 
     @BeforeEach
@@ -149,7 +150,11 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
     @Test
     void iCommentiDiUnCertificatoNonFinisconoSuUnAltro() throws Exception {
         int commentato = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
-        int senza = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
+        // Stesso dipendente, nuovo periodo dopo la fine del primo certificato.
+        var mercoledi = lunedi.plusDays(2);
+        var secondo = new CertificatoMalattia(mercoledi, mercoledi.plusDays(1), "secondo.pdf", pdf);
+        int senza = certificatoDi(invii.salvaNuova(
+                new RichiestaMalattia(mario, "Seconda richiesta", List.of(secondo)), mercoledi.atTime(8, 0)));
         commenta(commentato, giulia, lunedi, "PRANZO", "Controllato", lunedi.atTime(11, 0));
 
         assertNotNull(inElenco(commentato).orElseThrow().controllatoDa());
@@ -267,6 +272,21 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
     }
 
     @Test
+    void dallaMezzanotteDopoLaFineNonSiRegistraNessunaAssenza() throws Exception {
+        int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
+        var voce = inElenco(id).orElseThrow();
+        assertFalse(validazione.scaduto(voce));
+        var dopo = new ValidazioneCertificatiService(Clock.offset(ultimoGiorno, Duration.ofSeconds(1)));
+        assertTrue(dopo.scaduto(voce));
+        var errore = assertThrows(IllegalStateException.class, () -> dopo.valida(titolare, id));
+        assertTrue(errore.getMessage().contains("scaduto"));
+        assertThrows(IllegalStateException.class, () -> dopo.rifiuta(titolare, id, "Prova"));
+        assertEquals(StatoCertificato.INVIATO, inElenco(id).orElseThrow().stato());
+        assertTrue(marioDisponibile(lunedi));
+        assertTrue(marioDisponibile(lunedi.plusDays(1)));
+    }
+
+    @Test
     void unCertificatoGiaValutatoNonSiRivaluta() throws Exception {
         int id = certificatoDi(richiesta(StatoCertificato.INVIATO, null));
         validazione.valida(titolare, id);
@@ -284,7 +304,7 @@ class ValidazioneCertificatiDatabaseTest extends DatabaseDisponibilitaSupport {
                         super.inserisci(c, a);
                         throw new SQLException("Errore simulato prima del commit");
                     }
-                }));
+                }), ultimoGiorno);
 
         assertThrows(SQLException.class, () -> guasto.valida(titolare, id));
 

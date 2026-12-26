@@ -13,6 +13,9 @@ import it.disagili.turnogiusto.repository.ValidazioneCertificatiRepository.Voce;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 
@@ -30,22 +33,42 @@ public class ValidazioneCertificatiService {
     private final FornitoreConnessioni connessioni;
     private final ValidazioneCertificatiRepository certificati;
     private final AssenzaService assenze;
+    private final Clock orologio;
 
     public ValidazioneCertificatiService() {
+        this(Clock.system(ZoneId.of("Europe/Rome")));
+    }
+
+    public ValidazioneCertificatiService(Clock orologio) {
         this(Database::getConnection, new ValidazioneCertificatiRepository(),
-                new AssenzaService(new AssenzaRepository()));
+                new AssenzaService(new AssenzaRepository()), orologio);
     }
 
     public ValidazioneCertificatiService(FornitoreConnessioni connessioni,
                                          ValidazioneCertificatiRepository certificati, AssenzaService assenze) {
+        this(connessioni, certificati, assenze, Clock.system(ZoneId.of("Europe/Rome")));
+    }
+
+    ValidazioneCertificatiService(FornitoreConnessioni connessioni,
+                                 ValidazioneCertificatiRepository certificati, AssenzaService assenze, Clock orologio) {
+        this.orologio = Objects.requireNonNull(orologio);
         this.connessioni = Objects.requireNonNull(connessioni);
         this.certificati = Objects.requireNonNull(certificati);
         this.assenze = Objects.requireNonNull(assenze);
     }
 
+    // L'ultimo giorno è incluso. Una decisione già presa rimane nello storico.
+    public boolean scaduto(Voce voce) {
+        return voce.stato() == StatoCertificato.INVIATO && voce.dataFine().isBefore(LocalDate.now(orologio));
+    }
+
     public List<Voce> elenco(Utente utente) throws SQLException {
         richiediTitolare(utente);
-        return certificati.trovaPerIlTitolare();
+        var oggi = LocalDate.now(orologio);
+        return certificati.trovaPerIlTitolare().stream()
+                .sorted(java.util.Comparator.comparing((Voce v) ->
+                        v.stato() != StatoCertificato.INVIATO || v.dataFine().isBefore(oggi)))
+                .toList();
     }
 
     public Documento documento(Utente utente, int certificatoId) throws SQLException {
@@ -80,6 +103,10 @@ public class ValidazioneCertificatiService {
                         .orElseThrow(() -> new IllegalArgumentException("Certificato non trovato."));
                 if (voce.stato() != StatoCertificato.INVIATO) {
                     throw new IllegalStateException("Il certificato ha già una decisione. Aggiorna l'elenco.");
+                }
+                // Ricalcola dopo il blocco della riga anche se la pagina era aperta da ieri.
+                if (scaduto(voce)) {
+                    throw new IllegalStateException("Certificato scaduto. Il periodo di malattia è terminato.");
                 }
                 certificati.aggiornaEsito(c, certificatoId, esito, motivo, utente.id());
                 if (esito == StatoCertificato.VALIDATO) {

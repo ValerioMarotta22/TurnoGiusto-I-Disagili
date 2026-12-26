@@ -224,6 +224,7 @@ public class RichiestaScambioRepository {
         if (!secondo.inizio().toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).equals(lunedi)) {
             throw new IllegalArgumentException("Lo scambio richiede due turni della stessa settimana.");
         }
+        ConflittiRichieste.bloccaPartecipanti(c, r);
         if (r.richiedenteId() < r.destinatarioId()) {
             bloccaPosto(c, r.richiedenteId(), primo);
             bloccaPosto(c, r.destinatarioId(), secondo);
@@ -243,6 +244,7 @@ public class RichiestaScambioRepository {
                 throw new IllegalStateException("Uno dei turni è già impegnato in uno scambio attivo.");
             }
         }
+        ConflittiRichieste.scambio(c, r, ora);
         try (var s = c.prepareStatement("""
                 INSERT INTO richiesta_scambio (richiedente_id, destinatario_id,
                     servizio_richiedente, ruolo_richiedente, inizio_richiedente, fine_richiedente,
@@ -471,6 +473,8 @@ public class RichiestaScambioRepository {
     public void aggiornaPiano(Connection c, PianoSettimanale prima, PianoSettimanale dopo, RichiestaScambio r)
             throws SQLException {
         var lunedi = prima.inizioSettimana();
+        // Ricontrollo finale anche per proposte create prima di questo vincolo.
+        ConflittiRichieste.scambio(c, r, LocalDateTime.now(orologio));
         CollegamentiCertificati.perSettimana(c, lunedi);
         sostituisci(c, lunedi, r.turnoRichiedente(), r.richiedenteId(), r.destinatarioId());
         sostituisci(c, lunedi, r.turnoDestinatario(), r.destinatarioId(), r.richiedenteId());

@@ -82,7 +82,7 @@ class RichiestaMalattiaFormControllerTest {
         finally { service.continua.countDown(); }
         assertTrue(finito.await(10, TimeUnit.SECONDS));
         suJavaFx(() -> {
-            assertEquals("Richiesta n. 42 inviata correttamente.", messaggio(loader).getText());
+            assertEquals("Richiesta inviata correttamente.", messaggio(loader).getText());
             pulsante(loader, "invia").fire();
             assertEquals(1, service.chiamate);
             assertEquals("Malattia", service.titolo);

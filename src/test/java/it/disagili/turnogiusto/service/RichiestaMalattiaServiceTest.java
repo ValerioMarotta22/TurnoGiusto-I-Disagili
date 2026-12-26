@@ -220,7 +220,7 @@ class RichiestaMalattiaServiceTest {
 
     @Test
     void preparaLaRichiestaDelDipendenteConUnSoloCertificato() {
-        var documento = certificato(OGGI.minusDays(1), OGGI.plusDays(2));
+        var documento = certificato(OGGI, OGGI.plusDays(2));
         var richiesta = service.preparaRichiesta(anna(), "  Malattia  ", documento);
         // Account 12 e anagrafica 5: la richiesta deve appartenere all'anagrafica.
         assertEquals(5, richiesta.dipendenteId());
@@ -445,8 +445,11 @@ class RichiestaMalattiaServiceTest {
                 var errore = assertThrows(IllegalArgumentException.class,
                         () -> controllo.verificaProroga(richiesta, proroga));
                 assertTrue(errore.getMessage().contains("nuova richiesta"));
-                // Lo stesso periodo resta presentabile come nuova richiesta.
-                assertDoesNotThrow(() -> controllo.preparaRichiesta(anna(), "Nuovo certificato", proroga));
+                // Il 13 non si può recuperare il 12 con una richiesta retrodatata.
+                assertThrows(IllegalArgumentException.class,
+                        () -> controllo.preparaRichiesta(anna(), "Nuovo certificato", proroga));
+                assertDoesNotThrow(() -> controllo.preparaRichiesta(anna(), "Nuovo certificato",
+                        certificato(dataInvio, proroga.dataFine())));
             }
         }
         assertEquals(1, richiesta.certificati().size());
@@ -523,8 +526,8 @@ class RichiestaMalattiaServiceTest {
     }
 
     @Test
-    void accettaMalattiaIniziataIeriConFineFutura() {
-        assertDoesNotThrow(() -> service.verificaCertificatoIniziale(
+    void rifiutaMalattiaIniziataIeriConFineFutura() {
+        assertThrows(IllegalArgumentException.class, () -> service.verificaCertificatoIniziale(
                 certificato(OGGI.minusDays(1), OGGI.plusDays(2))));
     }
 
@@ -534,8 +537,8 @@ class RichiestaMalattiaServiceTest {
     }
 
     @Test
-    void accettaUnPeriodoGiaTerminato() {
-        assertDoesNotThrow(() -> service.verificaCertificatoIniziale(
+    void rifiutaUnPeriodoGiaTerminato() {
+        assertThrows(IllegalArgumentException.class, () -> service.verificaCertificatoIniziale(
                 certificato(OGGI.minusDays(3), OGGI.minusDays(1))));
     }
 

@@ -28,6 +28,8 @@ class ScambiMySqlIT {
     private static String url;
     private final RichiestaScambioRepository repo = new RichiestaScambioRepository(ScambiMySqlIT::apri);
     private final ApprovazioneScambioService service = new ApprovazioneScambioService(new VerificaScambioService(), repo);
+    private final RichiestaAssenzaRepository assenze = new RichiestaAssenzaRepository(ScambiMySqlIT::apri);
+    private final RichiestaMalattiaRepository certificati = new RichiestaMalattiaRepository(ScambiMySqlIT::apri);
 
     private static String docker(String... parametri) throws Exception {
         var comando = new ArrayList<>(List.of("docker"));
@@ -63,7 +65,7 @@ class ScambiMySqlIT {
             }
         }
         try (var c = apri(); var s = c.createStatement()) {
-            for (String file : List.of("init/01_schema.sql", "init/06_assenze.sql", "init/11_gestione_caposala.sql",
+            for (String file : List.of("init/01_schema.sql", "init/06_assenze.sql", "init/07_richieste_assenza.sql", "init/11_gestione_caposala.sql",
                     "init/12_commenti_certificati.sql", "migrations/16_richieste_scambio.sql", "init/16_richieste_scambio.sql")) {
                 var script = Files.readString(Path.of("db", file)).replaceAll("(?m)^\\s*--.*$", "");
                 for (String sql : script.split(";")) if (!sql.isBlank()) s.execute(sql);
@@ -176,6 +178,83 @@ class ScambiMySqlIT {
         }
         service.inAttesa(TITOLARE);
         assertEquals("ANNULLATO", stato(id));
+    }
+
+    private LocalDate giorno(int settimana) {
+        return LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.MONDAY)).plusWeeks(settimana);
+    }
+
+    private int ferie(int dipendente, LocalDate data) throws SQLException {
+        return assenze.inserisci(new RichiestaAssenza(0, dipendente, "Test", TipoAssenza.FERIE,
+                data.atStartOfDay(), data.plusDays(1).atStartOfDay(), "", StatoRichiestaAssenza.IN_ATTESA, ""));
+    }
+
+    private int certificato(int dipendente, LocalDate data) throws SQLException {
+        var pdf = new CertificatoMalattia(data, data, "prova.pdf", new byte[]{1, 2});
+        return certificati.salvaNuova(new RichiestaMalattia(dipendente, "Prova", List.of(pdf)), data.atTime(8, 0));
+    }
+
+    @Test void ferieApprovateBloccanoCertificatoEPropostaSoloDelloStessoDipendente() throws Exception {
+        var data = giorno(6);
+        int id = ferie(5, data);
+        try (var c = apri(); var s = c.createStatement()) {
+            s.executeUpdate("UPDATE richiesta_assenza SET stato='APPROVATA' WHERE id=" + id);
+        }
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> certificato(5, data))
+                .getMessage().contains("ferie approvate"));
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> prepara(6, true))
+                .getMessage().contains("ferie approvate"));
+        assertTrue(certificato(9, data) > 0);
+    }
+
+    @Test void certificatoBloccaFerieModificaPermessoEScambioDelCollega() throws Exception {
+        var data = giorno(7);
+        certificato(8, data);
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> ferie(8, data))
+                .getMessage().contains("certificato"));
+        var fine = data.atStartOfDay();
+        int id = assenze.inserisci(new RichiestaAssenza(0, 8, "Eva", TipoAssenza.PERMESSO,
+                fine.minusHours(1), fine, "", StatoRichiestaAssenza.IN_ATTESA, ""));
+        assertThrows(IllegalArgumentException.class, () -> assenze.modificaSeNonApprovata(
+                new RichiestaAssenza(id, 8, "Eva", TipoAssenza.PERMESSO, fine.minusHours(1),
+                        fine.plusMinutes(1), "", StatoRichiestaAssenza.IN_ATTESA, "")));
+        assertEquals(fine, assenze.trovaPerId(id, 8).orElseThrow().fine());
+        var errore = assertThrows(IllegalArgumentException.class, () -> prepara(7, true));
+        assertTrue(errore.getMessage().contains("collega"));
+        assertFalse(errore.getMessage().contains("certificato"));
+    }
+
+    @Test void scambioBloccaEntrambiITurniMaNonIlTempoFraLoro() throws Exception {
+        var data = giorno(8);
+        int id = prepara(8, true);
+        assertThrows(IllegalArgumentException.class, () -> ferie(8, data));
+        var vista = service.apri(TITOLARE, id);
+        service.approva(TITOLARE, vista, Map.of(), true);
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> certificato(5, data.plusDays(2)))
+                .getMessage().contains("scambio approvato"));
+        assertThrows(IllegalArgumentException.class, () -> ferie(8, data.plusDays(1))); // Cena fino alle 00:30.
+        var inizio = data.plusDays(1).atTime(0, 30);
+        assertTrue(assenze.inserisci(new RichiestaAssenza(0, 8, "Eva", TipoAssenza.PERMESSO,
+                inizio, inizio.plusHours(1), "", StatoRichiestaAssenza.IN_ATTESA, "")) > 0);
+    }
+
+    @Test void ferieECertificatoSimultaneiProduconoUnaSolaRichiesta() throws Exception {
+        var data = giorno(9);
+        var via = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var risultati = new ArrayList<Future<Boolean>>();
+            for (Callable<Integer> invio : List.<Callable<Integer>>of(() -> ferie(5, data), () -> certificato(5, data))) {
+                risultati.add(pool.submit(() -> {
+                    via.await(5, TimeUnit.SECONDS);
+                    try { invio.call(); return true; }
+                    catch (IllegalArgumentException conflitto) {
+                        assertTrue(conflitto.getMessage().contains("Impossibile inviare"));
+                        return false;
+                    }
+                }));
+            }
+            assertNotEquals(risultati.getFirst().get(), risultati.getLast().get());
+        }
     }
 
     @Test void scadenzaRegistrataAlPrimoInizio() throws Exception {

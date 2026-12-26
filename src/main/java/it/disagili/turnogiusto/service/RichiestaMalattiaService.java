@@ -94,6 +94,12 @@ public class RichiestaMalattiaService {
         return repository.salvaNuova(richiesta, LocalDateTime.now(orologio));
     }
 
+    /** Il calendario e il controllo all'invio usano la stessa finestra di tre giorni. */
+    public boolean inizioConsentito(LocalDate giorno) {
+        var oggi = LocalDate.now(orologio);
+        return !giorno.isBefore(oggi) && !giorno.isAfter(oggi.plusDays(2));
+    }
+
     /**
      * Controlla il certificato iniziale, senza salvare nulla.
      *
@@ -111,13 +117,9 @@ public class RichiestaMalattiaService {
 
         // Fuori dall'if: qui sappiamo che il certificato esiste.
         verificaAllegato(certificato);
-        LocalDate oggi = LocalDate.now(orologio);
-
-        // Anticipo massimo inclusivo: il 9 si possono indicare anche il 10 e l'11.
-        // La finestra specifica delle proroghe resta gestita da verificaProroga.
-        if (certificato.dataInizio().isAfter(oggi.plusDays(2))) {
+        if (!inizioConsentito(certificato.dataInizio())) {
             throw new IllegalArgumentException(
-                    "La data di inizio della malattia può essere al massimo tra due giorni."
+                    "La data di inizio deve essere oggi, domani o dopodomani."
             );
         }
     }
