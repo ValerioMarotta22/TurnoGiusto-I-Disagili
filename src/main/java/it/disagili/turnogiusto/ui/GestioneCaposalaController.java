@@ -25,6 +25,9 @@ public class GestioneCaposalaController {
     @FXML private Label messaggio;
     @FXML private Label servizio;
     @FXML private VBox dettaglio;
+    @FXML private javafx.scene.control.TabPane schede;
+    @FXML private javafx.scene.control.Tab scambi;
+    private ScambiCaposalaController gestioneScambi;
 
     private final GestioneCaposalaService gestione;
     private final Supplier<Utente> sessione;
@@ -57,6 +60,11 @@ public class GestioneCaposalaController {
     }
 
     @FXML private void initialize() {
+        scambi.setOnSelectionChanged(evento -> {
+            if (scambi.isSelected() && accessoCorrente != null && gestioneScambi == null) {
+                apriScambi();
+            }
+        });
         collegaNome.setCellValueFactory(c -> new javafx.beans.property.ReadOnlyStringWrapper(c.getValue().nome()));
         collegaRuolo.setCellValueFactory(c -> new javafx.beans.property.ReadOnlyStringWrapper(c.getValue().ruolo().toString()));
         var ora = DateTimeFormatter.ofPattern("HH:mm");
@@ -161,6 +169,9 @@ public class GestioneCaposalaController {
 
     private void nascondiServizio() {
         accessoCorrente = null;
+        schede.getSelectionModel().selectFirst();
+        scambi.setContent(null);
+        gestioneScambi = null;
         certificati.getItems().clear();
         colleghi.getItems().clear();
         dettaglio.setVisible(false);
@@ -168,6 +179,48 @@ public class GestioneCaposalaController {
         servizio.setText("");
         esciServizio.setDisable(true);
     }
+
+    // Il codice è quello verificato da US23, anche se il campo di testo è stato modificato.
+    private void apriScambi() {
+        var accesso = accessoCorrente;
+        try {
+            var loader = new javafx.fxml.FXMLLoader(getClass().getResource("scambi-caposala-view.fxml"));
+            scambi.setContent(loader.load());
+            gestioneScambi = loader.getController();
+            gestioneScambi.avvia(sessione, accesso, esecutore, () -> accessoCorrente == accesso,
+                    () -> aggiornaColleghi(accesso));
+        } catch (java.io.IOException errore) {
+            scambi.setContent(new Label("Impossibile aprire gli scambi. Riapri la scheda."));
+        }
+    }
+
+    // Dopo il commit la squadra può essere cambiata. Ignora eventuali risposte
+    // tardive se il caposala ha già aperto un altro servizio.
+    private void aggiornaColleghi(AccessoServizioCaposala accesso) {
+        var utente = sessione.get();
+        colleghi.getItems().clear();
+        messaggio.setText("Aggiornamento dei colleghi in corso…");
+        var lavoro = new Task<java.util.List<it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio>>() {
+            @Override protected java.util.List<it.disagili.turnogiusto.repository.GestioneCaposalaRepository.CollegaServizio> call()
+                    throws Exception {
+                return gestione.colleghi(utente, accesso.codice());
+            }
+        };
+        lavoro.setOnSucceeded(e -> {
+            if (accessoCorrente == accesso && Objects.equals(utente, sessione.get()) && lavoro == ultimoAggiornamento) {
+                colleghi.getItems().setAll(lavoro.getValue());
+                messaggio.setText("Colleghi aggiornati.");
+            }
+        });
+        lavoro.setOnFailed(e -> {
+            if (accessoCorrente == accesso && lavoro == ultimoAggiornamento)
+                messaggio.setText("Riapri il servizio per aggiornare i colleghi.");
+        });
+        ultimoAggiornamento = lavoro;
+        esecutore.execute(lavoro);
+    }
+
+    private Task<?> ultimoAggiornamento;
 
     private void aggiornaComandi() {
         boolean bloccato = inCorso || !dipendente(sessione.get());

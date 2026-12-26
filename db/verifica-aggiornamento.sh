@@ -27,7 +27,7 @@ for caso in edoardo antonio parziale vecchio nuovo; do
     for file in init/*.sql; do sql < "$file"; done
     # Simula installazioni antecedenti a US23; l'aggiornamento ricreera queste tabelle.
     if [ "$caso" != nuovo ]; then
-        sql -e 'DROP TABLE commento_certificato; DROP TABLE certificato_servizio;'
+        sql -e 'DROP TABLE richiesta_scambio; DROP TABLE commento_certificato; DROP TABLE certificato_servizio;'
     fi
     sql -e "CREATE TABLE futura_us (id INT PRIMARY KEY, nota VARCHAR(100)); INSERT INTO futura_us VALUES (1, 'da conservare');"
     case "$caso" in
@@ -59,8 +59,10 @@ for caso in edoardo antonio parziale vecchio nuovo; do
             VALUES (1,1,'2026-12-01','CENA','Nota da conservare','2026-12-01 12:00:00');"
     fi
     sh aggiorna-schema.sh > "$caso-primo.log"
+    # Il conteggio comprende entrambe le tabelle dello sprint e futura_us del test.
+    [ "$(sql -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')" = 20 ]
+    sql -e 'SELECT stato, responsabile_id, avvisi_confermati FROM richiesta_scambio LIMIT 0'
     # La tabella US13 fa parte di init e resta indipendente da aggiorna-schema.sh.
-    [ "$(sql -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')" = 19 ]
     [ "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='sostituzione_turno'")" = 1 ]
     [ "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='codice_servizio_caposala'")" = 1 ]
     if [ "$caso" = nuovo ]; then

@@ -28,12 +28,12 @@ public final class Autorizzazioni {
                      SOSTITUZIONI, CONFRONTO_EQUITA, VALUTA_RICHIESTE -> true;
                 case LE_MIE_DISPONIBILITA, I_MIEI_TURNI, LE_MIE_RICHIESTE_MALATTIA,
                      LE_MIE_RICHIESTE, GESTIONE_CAPOSALA -> false;
-                case VALIDA_CERTIFICATI -> true;
+                case VALIDA_CERTIFICATI, VALUTA_SCAMBI_CAPOSALA -> true;
             };
             case DIPENDENTE -> switch (funzione) {
                 case I_MIEI_TURNI, LE_MIE_RICHIESTE_MALATTIA, LE_MIE_RICHIESTE, GESTIONE_CAPOSALA -> true;
                 case LE_MIE_DISPONIBILITA -> utente.partTime();
-                case VALIDA_CERTIFICATI -> false; // nemmeno al caposala (US15)
+                case VALIDA_CERTIFICATI, VALUTA_SCAMBI_CAPOSALA -> false;
                 case GESTIONE_DIPENDENTI, DISPONIBILITA_PART_TIME, FABBISOGNO, GENERA_PIANO, MODIFICA_PIANO,
                      SOSTITUZIONI, CONFRONTO_EQUITA, VALUTA_RICHIESTE -> false;
             };

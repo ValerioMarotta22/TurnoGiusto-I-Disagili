@@ -21,7 +21,7 @@
     <VBox fx:id="dettaglio" spacing="12" visible="false" managed="false" VBox.vgrow="ALWAYS">
         <Separator/>
         <Label fx:id="servizio" styleClass="sottotitolo"/>
-        <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" minHeight="260">
+        <TabPane fx:id="schede" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" minHeight="260">
         <tabs>
         <Tab text="Certificati">
         <VBox spacing="12">
@@ -49,6 +49,7 @@
             </TableView>
         </VBox>
         </Tab>
+        <Tab fx:id="scambi" text="Scambi"/>
         </tabs>
         </TabPane>
         <Button fx:id="esciServizio" text="Esci dal servizio" onAction="#onEsciServizio"/>

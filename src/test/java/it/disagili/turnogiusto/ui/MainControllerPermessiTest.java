@@ -133,13 +133,11 @@ class MainControllerPermessiTest {
         apriComplessivamente(TITOLARE);
 
         assertEquals(List.of("Dipendenti", "Disponibilità", "Fabbisogno", "Turni", "Richieste ferie e permessi", "Certificati medici", "Account"), menu());
-        // Nel menu Turni ci sono generazione, modifica, sostituzioni e confronto.
-        int voci = suJavaFx(() -> ((MenuBar) radice.getTop()).getMenus().stream()
-                .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow().getItems().size());
-        assertEquals(4, voci);
         suJavaFx(() -> {
             var turni = ((MenuBar) radice.getTop()).getMenus().stream()
                     .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow();
+            assertEquals(5, turni.getItems().size());
+            assertTrue(turni.getItems().stream().anyMatch(v -> "Scambi con caposala".equals(v.getText())));
             turni.getItems().stream().filter(v -> "Sostituzioni".equals(v.getText()))
                     .findFirst().orElseThrow().fire();
             // Il contenuto scorrevole viene montato quando JavaFX applica lo stile alla scena.
@@ -184,7 +182,7 @@ class MainControllerPermessiTest {
 
             for (String gestore : List.of("apriGenerazioneTurni", "apriModificaPiano", "apriDipendenti",
                     "apriFabbisogno", "apriDisponibilita", "apriConfrontoEquita", "apriValutazioneRichieste",
-                    "apriValidazioneCertificati", "apriSostituzioni")) {
+                    "apriValidazioneCertificati", "apriScambiCaposala", "apriSostituzioni")) {
                 assertEquals("Non hai i permessi per aprire questa sezione.", provaAdAprire(gestore), gestore);
             }
         }

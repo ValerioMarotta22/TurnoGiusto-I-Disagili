@@ -78,6 +78,7 @@ public class MainController {
     @FXML private Menu menuLeMieRichieste;
     @FXML private Menu menuValutazioneRichieste;
     @FXML private Menu menuCertificati;
+    @FXML private MenuItem voceScambi;
     @FXML private Menu menuAccount;
     @FXML private MenuItem voceGenera;
     @FXML private MenuItem voceModifica;
@@ -122,6 +123,9 @@ public class MainController {
         }
         if (!consentita(Funzione.CONFRONTO_EQUITA)) {
             menuTurni.getItems().remove(voceConfronto);
+        }
+        if (!consentita(Funzione.VALUTA_SCAMBI_CAPOSALA)) {
+            menuTurni.getItems().remove(voceScambi);
         }
         if (menuTurni.getItems().isEmpty()) {
             barra.getMenus().remove(menuTurni);
@@ -285,6 +289,13 @@ public class MainController {
     private void apriValutazioneRichieste() {
         if (richiedi(Funzione.VALUTA_RICHIESTE)) {
             caricaSchermata("ui/valutazione-richieste-view.fxml", true);
+        }
+    }
+
+    @FXML
+    private void apriScambiCaposala() {
+        if (richiedi(Funzione.VALUTA_SCAMBI_CAPOSALA)) {
+            caricaSchermata("ui/gestione-scambi-view.fxml");
         }
     }
 
