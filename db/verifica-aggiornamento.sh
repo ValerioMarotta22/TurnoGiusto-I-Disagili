@@ -29,6 +29,15 @@ for caso in edoardo antonio parziale vecchio nuovo; do
     if [ "$caso" != nuovo ]; then
         sql -e 'DROP TABLE richiesta_scambio; DROP TABLE commento_certificato; DROP TABLE certificato_servizio;'
     fi
+    # Una richiesta precedente alla 17 non deve diventare uno scambio ordinario per default.
+    if [ "$caso" = vecchio ]; then
+        sql < migrations/16_richieste_scambio.sql
+        sql -e "INSERT INTO richiesta_scambio (richiedente_id, destinatario_id,
+            servizio_richiedente, ruolo_richiedente, inizio_richiedente, fine_richiedente,
+            servizio_destinatario, ruolo_destinatario, inizio_destinatario, fine_destinatario)
+            VALUES (1,2,'PRANZO','CAMERIERE','2027-01-11 11:30','2027-01-11 16:00',
+                    'CENA','CAMERIERE','2027-01-12 18:00','2027-01-13 00:30');"
+    fi
     sql -e "CREATE TABLE futura_us (id INT PRIMARY KEY, nota VARCHAR(100)); INSERT INTO futura_us VALUES (1, 'da conservare');"
     case "$caso" in
         edoardo) sql -e 'DROP TABLE certificato_malattia; DROP TABLE richiesta_malattia; DROP TABLE assegnazione_caposala;' ;;
@@ -61,7 +70,10 @@ for caso in edoardo antonio parziale vecchio nuovo; do
     sh aggiorna-schema.sh > "$caso-primo.log"
     # Il conteggio comprende entrambe le tabelle dello sprint e futura_us del test.
     [ "$(sql -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')" = 20 ]
-    sql -e 'SELECT stato, responsabile_id, avvisi_confermati FROM richiesta_scambio LIMIT 0'
+    sql -e 'SELECT stato, responsabile_id, avvisi_confermati, richiedente_caposala, destinatario_caposala FROM richiesta_scambio LIMIT 0'
+    if [ "$caso" = vecchio ]; then
+        [ "$(sql -e 'SELECT COUNT(*) FROM richiesta_scambio WHERE richiedente_caposala IS NULL AND destinatario_caposala IS NULL')" = 1 ]
+    fi
     # La tabella US13 fa parte di init e resta indipendente da aggiorna-schema.sh.
     [ "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='sostituzione_turno'")" = 1 ]
     [ "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='codice_servizio_caposala'")" = 1 ]

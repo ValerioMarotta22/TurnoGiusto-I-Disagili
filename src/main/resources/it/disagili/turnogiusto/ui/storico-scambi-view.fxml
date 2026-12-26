@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.StoricoScambiController"
+      stylesheets="@disponibilita.css, @storico-scambi.css" styleClass="pagina" spacing="12" style="-fx-padding: 18;">
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <Label text="Storico scambi" styleClass="titolo"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="ricarica" text="Aggiorna elenco" onAction="#aggiorna"/>
+    </HBox>
+    <FlowPane hgap="12" vgap="8" style="-fx-padding: 12; -fx-background-color: white; -fx-background-radius: 8;">
+        <VBox spacing="4"><Label text="Dipendente"/><ComboBox fx:id="persona" promptText="Tutti" prefWidth="206"/></VBox>
+        <VBox spacing="4"><Label text="Dal"/><DatePicker fx:id="dal" editable="false" prefWidth="140"/></VBox>
+        <VBox spacing="4"><Label text="Al"/><DatePicker fx:id="al" editable="false" prefWidth="140"/></VBox>
+        <VBox spacing="4"><Label text="Servizio"/><ComboBox fx:id="servizio" promptText="Tutti" prefWidth="128"/></VBox>
+        <VBox spacing="4"><Label text="Stato"/><ComboBox fx:id="stato" promptText="Tutti" prefWidth="205"/></VBox>
+        <VBox spacing="4"><Label text="Responsabile"/><ComboBox fx:id="responsabile" promptText="Tutti" prefWidth="206"/></VBox>
+        <VBox spacing="4"><Label text="Tipologia"/><ComboBox fx:id="tipo" prefWidth="202"/></VBox>
+        <HBox spacing="8" alignment="BOTTOM_LEFT" prefHeight="55">
+            <Button fx:id="azzera" text="Azzera filtri" onAction="#azzera"/>
+            <Button fx:id="cerca" text="Cerca" onAction="#cerca" styleClass="principale"/>
+        </HBox>
+    </FlowPane>
+    <Label fx:id="messaggio" wrapText="true" styleClass="nota"/>
+    <TableView fx:id="tabella" VBox.vgrow="ALWAYS" minHeight="115" fixedCellSize="46">
+        <columns>
+            <TableColumn fx:id="primo" text="Richiedente" prefWidth="175"/>
+            <TableColumn fx:id="secondo" text="Collega" prefWidth="175"/>
+            <TableColumn fx:id="offerto" text="Turno offerto" prefWidth="224"/>
+            <TableColumn fx:id="ricevuto" text="Turno ricevuto" prefWidth="224"/>
+            <TableColumn fx:id="esito" text="Stato" prefWidth="200"/>
+            <TableColumn fx:id="autore" text="Gestito da" prefWidth="165"/>
+            <TableColumn fx:id="incarico" text="Tipologia" prefWidth="200"/>
+        </columns>
+        <placeholder><Label text="Nessuno scambio trovato."/></placeholder>
+    </TableView>
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <Label text="Le righe celesti indicano scambi con almeno un caposala." wrapText="true" styleClass="nota"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="apri" text="Vedi dettaglio" onAction="#dettaglio" styleClass="principale"/>
+    </HBox>
+</VBox>

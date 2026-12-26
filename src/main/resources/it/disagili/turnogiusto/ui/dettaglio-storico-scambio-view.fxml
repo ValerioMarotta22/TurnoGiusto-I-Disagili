@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.DettaglioStoricoScambioController"
+      stylesheets="@disponibilita.css" styleClass="pagina" spacing="14" prefWidth="620" prefHeight="545" style="-fx-padding: 20;">
+    <Label fx:id="titolo" styleClass="titolo" wrapText="true"/>
+    <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
+        <VBox spacing="12" style="-fx-padding: 16; -fx-background-color: white;">
+            <Label fx:id="info" wrapText="true" styleClass="nota"/>
+            <Label text="Turni originali" styleClass="sottotitolo"/>
+            <Label fx:id="prima" wrapText="true"/>
+            <Label fx:id="dopo" wrapText="true" styleClass="stato"/>
+            <Label text="Motivazione della richiesta" styleClass="sottotitolo"/>
+            <Label fx:id="motivo" wrapText="true"/>
+            <Label text="Esito" styleClass="sottotitolo"/>
+            <Label fx:id="decisione" wrapText="true"/>
+            <Label fx:id="avvisi" wrapText="true" styleClass="stato, errore"/>
+        </VBox>
+    </ScrollPane>
+    <HBox alignment="CENTER_RIGHT"><Button text="Chiudi" cancelButton="true" onAction="#chiudi"/></HBox>
+</VBox>

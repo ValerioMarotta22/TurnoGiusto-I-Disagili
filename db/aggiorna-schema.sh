@@ -63,5 +63,6 @@ sql < migrations/13_valutazione_certificato.sql
 sql < migrations/14_stati_certificato_semplificati.sql
 # La migrazione 15 delle sostituzioni viene applicata separatamente (US13).
 crea_se_manca richiesta_scambio migrations/16_richieste_scambio.sql
+sql < migrations/17_incarichi_scambio.sql
 echo 'Schema aggiornato. Documenti e commenti conservati; collegamenti ai servizi aggiornati.'
 sql -e 'SHOW TABLES'
