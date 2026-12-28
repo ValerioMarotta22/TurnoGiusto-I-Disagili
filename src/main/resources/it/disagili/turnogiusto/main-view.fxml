@@ -59,6 +59,7 @@
             </Menu>
             <Menu fx:id="menuMieiTurni" text="I miei turni">
                 <MenuItem text="Il mio piano settimanale" onAction="#apriMieiTurni"/>
+                <MenuItem text="Scambi di turno" onAction="#apriScambiTurno"/>
             </Menu>
             <Menu fx:id="menuLeMieDisponibilita" text="Le mie disponibilità">
                 <MenuItem text="Gestisci le mie fasce" onAction="#apriLeMieDisponibilita"/>
@@ -71,6 +72,10 @@
             </Menu>
             <Menu fx:id="menuCertificati" text="Certificati medici">
                 <MenuItem text="Valida certificati" onAction="#apriValidazioneCertificati"/>
+            </Menu>
+            <Menu fx:id="menuOre" text="Ore e retribuzioni">
+                <MenuItem text="Ore lavorate" onAction="#apriOreLavorate"/>
+                <MenuItem text="Riepilogo mensile e consulente" onAction="#apriRiepilogoMensile"/>
             </Menu>
             <!-- Inserito nella barra solo dopo la verifica di un incarico non terminato. -->
             <Menu fx:id="menuGestioneCaposala" text="Gestione caposala">

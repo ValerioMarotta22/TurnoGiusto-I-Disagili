@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!-- US18: riepilogo mensile delle retribuzioni. US19: esportazione per il consulente del lavoro. -->
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.RiepilogoMensileController"
+      stylesheets="@disponibilita.css" styleClass="pagina" spacing="12" style="-fx-padding: 18;">
+    <Label text="Riepilogo mensile delle retribuzioni" styleClass="titolo"/>
+    <FlowPane hgap="10" vgap="8" alignment="CENTER_LEFT">
+        <Label text="Mese"/><ComboBox fx:id="mese" prefWidth="180"/>
+        <Button fx:id="aggiorna" text="Aggiorna" onAction="#onAggiorna"/>
+        <Button fx:id="esporta" text="Esporta per il consulente" onAction="#onEsporta" styleClass="principale"/>
+    </FlowPane>
+    <TableView fx:id="tabella" VBox.vgrow="ALWAYS" minHeight="160">
+        <columns>
+            <TableColumn fx:id="dipendente" text="Dipendente" prefWidth="170"/>
+            <TableColumn fx:id="ruolo" text="Ruolo" prefWidth="105"/>
+            <TableColumn fx:id="ordinarie" text="Ore ordinarie" prefWidth="105"/>
+            <TableColumn fx:id="straordinarie" text="Straordinari" prefWidth="100"/>
+            <TableColumn fx:id="oreFerie" text="Ferie pagate" prefWidth="100"/>
+            <TableColumn fx:id="orePermessi" text="Permessi pagati" prefWidth="115"/>
+            <TableColumn fx:id="pagaOrdinaria" text="Paga ordinaria" prefWidth="110"/>
+            <TableColumn fx:id="pagaStraordinaria" text="Paga straordinari" prefWidth="125"/>
+            <TableColumn fx:id="pagaFerie" text="Paga ferie e permessi" prefWidth="155"/>
+            <TableColumn fx:id="paga" text="Lordo" prefWidth="95"/>
+            <TableColumn fx:id="inps" text="INPS" prefWidth="85"/>
+            <TableColumn fx:id="irpef" text="IRPEF" prefWidth="85"/>
+            <TableColumn fx:id="bonus" text="Bonus" prefWidth="80"/>
+            <TableColumn fx:id="netto" text="Netto stimato" prefWidth="110"/>
+            <TableColumn fx:id="saldoFerie" text="Saldo ferie" prefWidth="100"/>
+            <TableColumn fx:id="saldoPermessi" text="Saldo permessi" prefWidth="115"/>
+        </columns>
+        <placeholder><Label text="Nessun dipendente in questo mese."/></placeholder>
+    </TableView>
+    <Label fx:id="totale" styleClass="sottotitolo"/>
+    <Label fx:id="messaggio" styleClass="stato" wrapText="true" minHeight="-Infinity"/>
+    <Label text="Straordinario +30% (+60% dalle 24 alle 6). Ferie e permessi pagati fino al maturato. Netto indicativo: senza addizionali locali, carichi di famiglia, TFR e mensilità aggiuntive."
+           styleClass="nota" wrapText="true" minHeight="-Infinity"/>
+</VBox>

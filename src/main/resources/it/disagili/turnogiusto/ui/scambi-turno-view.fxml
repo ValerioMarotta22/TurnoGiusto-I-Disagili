@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!-- US14: proposta di scambio al collega e risposta a quelle ricevute. Il piano cambia solo con US12. -->
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.ScambiTurnoController"
+      stylesheets="@disponibilita.css" styleClass="pagina" spacing="12" style="-fx-padding: 18;">
+    <Label text="Scambi di turno" styleClass="titolo"/>
+    <Label text="Puoi proporre uno scambio con un collega dello stesso ruolo fino a 3 ore prima dell'inizio del turno."
+           wrapText="true" styleClass="nota"/>
+
+    <FlowPane hgap="12" vgap="8">
+        <VBox spacing="4"><Label text="Settimana"/>
+            <DatePicker fx:id="settimana" editable="false" prefWidth="140" onAction="#onSettimana"/></VBox>
+        <VBox spacing="4"><Label text="Il tuo turno"/><ComboBox fx:id="mio" prefWidth="330"/></VBox>
+        <VBox spacing="4"><Label text="In cambio di"/><ComboBox fx:id="collega" prefWidth="420"/></VBox>
+        <VBox spacing="4"><Label text="Motivo (facoltativo)"/><TextField fx:id="motivo" prefWidth="260"/></VBox>
+        <VBox spacing="4"><Label text=" "/>
+            <Button fx:id="invia" text="Invia richiesta" onAction="#onInvia" styleClass="principale"/></VBox>
+    </FlowPane>
+
+    <Label fx:id="messaggio" wrapText="true" styleClass="stato" minHeight="-Infinity"/>
+
+    <Label text="Le tue richieste" styleClass="sottotitolo"/>
+    <TableView fx:id="richieste" VBox.vgrow="ALWAYS" minHeight="150">
+        <columns>
+            <TableColumn fx:id="verso" text="Tipo" prefWidth="90"/>
+            <TableColumn fx:id="persona" text="Collega" prefWidth="160"/>
+            <TableColumn fx:id="dai" text="Turno che lasci" prefWidth="270"/>
+            <TableColumn fx:id="ricevi" text="Turno che ricevi" prefWidth="270"/>
+            <TableColumn fx:id="stato" text="Stato" prefWidth="300"/>
+        </columns>
+        <placeholder><Label text="Nessuna richiesta di scambio."/></placeholder>
+    </TableView>
+
+    <FlowPane hgap="10" vgap="8">
+        <Button fx:id="accetta" text="Accetta" onAction="#onAccetta" styleClass="principale"/>
+        <Button fx:id="rifiuta" text="Rifiuta" onAction="#onRifiuta"/>
+        <Button fx:id="aggiorna" text="Aggiorna" onAction="#onAggiorna"/>
+    </FlowPane>
+</VBox>

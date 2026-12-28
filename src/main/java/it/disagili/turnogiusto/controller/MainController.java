@@ -78,6 +78,7 @@ public class MainController {
     @FXML private Menu menuLeMieRichieste;
     @FXML private Menu menuValutazioneRichieste;
     @FXML private Menu menuCertificati;
+    @FXML private Menu menuOre;
     @FXML private MenuItem voceScambi;
     @FXML private Menu menuAccount;
     @FXML private MenuItem voceGenera;
@@ -111,6 +112,7 @@ public class MainController {
         togliSeVietato(menuLeMieRichieste, Funzione.LE_MIE_RICHIESTE);
         togliSeVietato(menuValutazioneRichieste, Funzione.VALUTA_RICHIESTE);
         togliSeVietato(menuCertificati, Funzione.VALIDA_CERTIFICATI);
+        togliSeVietato(menuOre, Funzione.ORE_LAVORATE);
         // Il menu Turni ha voci con permessi propri: si tolgono singolarmente, e il menu se resta vuoto.
         if (!consentita(Funzione.GENERA_PIANO)) {
             menuTurni.getItems().remove(voceGenera);
@@ -296,6 +298,30 @@ public class MainController {
     private void apriScambiCaposala() {
         if (richiedi(Funzione.VALUTA_SCAMBI_CAPOSALA)) {
             caricaSchermata("ui/scambi-titolare-view.fxml");
+        }
+    }
+
+    /** US14: il dipendente propone uno scambio e risponde ai colleghi. */
+    @FXML
+    private void apriScambiTurno() {
+        if (richiedi(Funzione.SCAMBI_TURNO)) {
+            caricaSchermata("ui/scambi-turno-view.fxml", true);
+        }
+    }
+
+    /** US21: ore lavorate da ciascun dipendente nel periodo scelto. */
+    @FXML
+    private void apriOreLavorate() {
+        if (richiedi(Funzione.ORE_LAVORATE)) {
+            caricaSchermata("ui/ore-lavorate-view.fxml", true);
+        }
+    }
+
+    /** US18 e US19: retribuzioni del mese e resoconto per il consulente del lavoro. */
+    @FXML
+    private void apriRiepilogoMensile() {
+        if (richiedi(Funzione.RIEPILOGO_RETRIBUZIONI)) {
+            caricaSchermata("ui/riepilogo-mensile-view.fxml", true);
         }
     }
 

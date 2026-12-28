@@ -316,6 +316,46 @@ public class RichiestaScambioRepository {
                 rs.getString("motivazione_rifiuto"));
     }
 
+    /** US14: richieste inviate e ricevute dal dipendente, dopo aver chiuso quelle superate. */
+    public List<Voce> delDipendente(Connection c, int dipendenteId, LocalDateTime ora) throws SQLException {
+        allinea(c, ora, " AND (r.richiedente_id=? OR r.destinatario_id=?)", dipendenteId, dipendenteId);
+        try (var s = c.prepareStatement(VOCI
+                + " WHERE r.richiedente_id=? OR r.destinatario_id=? ORDER BY r.data_richiesta DESC, r.id DESC")) {
+            s.setInt(1, dipendenteId);
+            s.setInt(2, dipendenteId);
+            return voci(s);
+        }
+    }
+
+    /** US14: controllo al clic del collega. Restituisce il nuovo stato se la proposta era superata. */
+    public StatoScambio aggiornaStatoCollega(Connection c, LocalDateTime ora, int id) throws SQLException {
+        return allinea(c, ora, " AND r.id=? AND r.stato='IN_ATTESA_COLLEGA'", id).modifica();
+    }
+
+    public Dati caricaCollega(Connection c, int id) throws SQLException {
+        return caricaPerStato(c, id, StatoScambio.IN_ATTESA_COLLEGA);
+    }
+
+    /** US14: l'accettazione ricontrolla assenze e certificati nati dopo l'invio. */
+    public void verificaIndisponibilita(Connection c, RichiestaScambio r, LocalDateTime ora) throws SQLException {
+        try {
+            ConflittiRichieste.scambio(c, r, ora);
+        } catch (IllegalArgumentException indisponibile) {
+            throw new IllegalStateException(
+                    "Impossibile accettare lo scambio. Un partecipante non è disponibile per uno dei turni.");
+        }
+    }
+
+    /** US14: risposta del collega. La data si registra solo quando la richiesta si chiude. */
+    public void rispondiCollega(Connection c, int id, StatoScambio nuovo, LocalDateTime ora) throws SQLException {
+        if (nuovo != StatoScambio.RIFIUTATO_COLLEGA && nuovo != StatoScambio.IN_ATTESA_CAPOSALA
+                && nuovo != StatoScambio.IN_ATTESA_TITOLARE) {
+            throw new IllegalArgumentException("Risposta del collega non valida.");
+        }
+        aggiornaUnaRiga(c, "UPDATE richiesta_scambio SET stato=?, data_decisione=? WHERE id=? AND stato='IN_ATTESA_COLLEGA'",
+                nuovo.name(), nuovo == StatoScambio.RIFIUTATO_COLLEGA ? ora : null, id);
+    }
+
     /**
      * Recupera una richiesta riservata al titolare.
      * Mantiene il comportamento già implementato.
@@ -371,12 +411,26 @@ public class RichiestaScambioRepository {
                             + "della tua valutazione."
             );
         }
+        return dati(c, richiesta);
+    }
+
+    /** Piano, persone, contratti e assenze della settimana in cui ricade la richiesta. */
+    public Dati dati(Connection c, RichiestaScambio richiesta) throws SQLException {
         var lunedi = richiesta.turnoRichiedente().inizio().toLocalDate()
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         var altro = richiesta.turnoDestinatario().inizio().toLocalDate();
         if (altro.isBefore(lunedi) || !altro.isBefore(lunedi.plusWeeks(1))) {
             throw new IllegalStateException("Sono supportati solo scambi nella stessa settimana.");
         }
+        return datiSettimana(c, lunedi, richiesta);
+    }
+
+    /** US14: la settimana da cui il dipendente sceglie i turni. La richiesta può non esistere ancora. */
+    public Dati settimana(Connection c, LocalDate lunedi) throws SQLException {
+        return datiSettimana(c, lunedi, null);
+    }
+
+    private Dati datiSettimana(Connection c, LocalDate lunedi, RichiestaScambio richiesta) throws SQLException {
         var confinanti = new ArrayList<AssegnazioneTurno>();
         var piano = leggiSettimana(c, lunedi, confinanti);
         var persone = new ArrayList<Dipendente>();

@@ -132,7 +132,7 @@ class MainControllerPermessiTest {
     void ilTitolareVedeLeSezioniDiGestione() throws Exception {
         apriComplessivamente(TITOLARE);
 
-        assertEquals(List.of("Dipendenti", "Disponibilità", "Fabbisogno", "Turni", "Richieste ferie e permessi", "Certificati medici", "Account"), menu());
+        assertEquals(List.of("Dipendenti", "Disponibilità", "Fabbisogno", "Turni", "Richieste ferie e permessi", "Certificati medici", "Ore e retribuzioni", "Account"), menu());
         suJavaFx(() -> {
             var turni = ((MenuBar) radice.getTop()).getMenus().stream()
                     .filter(m -> m.getText().equals("Turni")).findFirst().orElseThrow();
