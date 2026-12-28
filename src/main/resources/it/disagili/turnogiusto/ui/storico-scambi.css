@@ -1,0 +1,9 @@
+.table-row-cell.con-caposala { -fx-background-color: #dbf1ff; }
+.table-row-cell.con-caposala .table-cell { -fx-text-fill: #163f60; }
+.table-row-cell:filled:selected {
+    -fx-background-color: #e0e8f4;
+    -fx-border-color: #245a93;
+    -fx-border-width: 1;
+}
+.table-row-cell:filled:selected .table-cell { -fx-text-fill: #17345c; }
+.table-row-cell.con-caposala:filled:selected { -fx-background-color: #b6e2fc; }

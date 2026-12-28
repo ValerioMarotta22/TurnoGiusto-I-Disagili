@@ -44,7 +44,12 @@ public class GestioneScambiController {
                 && Objects.equals(utente, SessioneUtente.corrente().orElse(null));
     }
 
-    @FXML private void aggiorna() { aggiorna(""); }
+    @FXML void aggiorna() { aggiorna(""); }
+
+    // Il contatore della scheda segue la stessa lista anche dopo una decisione.
+    javafx.beans.binding.StringBinding titoloScheda() {
+        return javafx.beans.binding.Bindings.size(tabella.getItems()).asString("Scambi da valutare (%d)");
+    }
 
     private void aggiorna(String esito) {
         tabella.getItems().clear();

@@ -31,5 +31,11 @@ public enum Funzione {
     /** Validazione o rifiuto dei certificati medici da parte del titolare (US15). */
     VALIDA_CERTIFICATI,
     /** Decisioni riservate al titolare quando esce un caposala (US12). */
-    VALUTA_SCAMBI_CAPOSALA
+    VALUTA_SCAMBI_CAPOSALA,
+    /** Richiesta di scambio al collega e risposta (US14). */
+    SCAMBI_TURNO,
+    /** Ore lavorate dai dipendenti (US21). */
+    ORE_LAVORATE,
+    /** Retribuzioni del mese e resoconto per il consulente del lavoro (US18, US19). */
+    RIEPILOGO_RETRIBUZIONI
 }

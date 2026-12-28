@@ -21,6 +21,7 @@ Il progetto segue il framework Scrum.
 Sprint 2 concluso (26 novembre).
 - **Sprint 1:** dipendenti e contratti, disponibilità dei part-time, fabbisogno (US-01…US-05).
 - **Sprint 2:** generazione automatica del piano settimanale (US-06A), modifica del piano (US-06B), controllo di regole e contratti (US-07); in più accesso con ruoli e «I miei turni» per i dipendenti (US-08) e limite dei part-time in sala (US-09).
+- **Ultime funzioni aggiunte:** scambio di turno tra colleghi (US-14), ore lavorate (US-21), riepilogo mensile delle retribuzioni con ferie, permessi e straordinari (US-18) ed esportazione in Excel per il consulente del lavoro (US-19). Regole di calcolo e limiti: [README US14 US18 US19 US21](<docs/README US14 US18 US19 US21.md>).
 
 Il percorso principale, da titolare:
 1. **Turni > Genera piano settimanale**: scegliere il lunedì, spuntare i giorni festivi, *Genera bozza*, poi *Salva bozza* (salva il piano insieme ai festivi).
@@ -146,6 +147,11 @@ docker compose exec db mysql -uturnogiusto -pturnogiusto turnogiusto
 - Lo schema è allineato alle classi del pacchetto `model`: i valori degli ENUM del database sono i nomi delle enum Java (il test `DatabaseTest` controlla che coincidano). Se si aggiunge un valore a un'enum, va aggiunto anche allo schema, e viceversa.
 
 ### Aggiornare un database già esistente (migrazioni)
+Per US16 eseguire il comando di aggiornamento qui sotto prima di inviare o consultare gli scambi.
+La migrazione 17 aggiunge a `richiesta_scambio` gli incarichi dei due partecipanti al momento
+dell'invio. I valori precedenti restano `NULL` perché il piano può essere cambiato.
+US14 deve usare `RichiestaScambioRepository.inserisciSeLibera` per registrarli nella stessa transazione.
+
 Chi ha creato il database prima di un aggiornamento di `db/init` non riceve le modifiche, perché gli script partono solo alla prima creazione. Due strade:
 Per allineare le tabelle di Edoardo e Antonio **senza perdere i dati**, da PowerShell nella cartella del progetto:
 
@@ -168,8 +174,8 @@ All'avvio si fa l'accesso. Ci sono due tipi di utente (`TipoUtente`, da non conf
 
 | Tipo | Cosa vede |
 |---|---|
-| **Titolare** | Dipendenti, Disponibilità dei part-time, Fabbisogno, Turni (generazione e modifica del piano) |
-| **Dipendente** | **I miei turni** (sola lettura, solo i suoi) e, se è part-time, **Le mie disponibilità** (solo le sue). Non vede e non può aprire la sezione dei turni, dei dipendenti o del fabbisogno |
+| **Titolare** | Dipendenti, Disponibilità dei part-time, Fabbisogno, Turni (generazione e modifica del piano), Ore e retribuzioni (ore lavorate, riepilogo mensile ed esportazione) |
+| **Dipendente** | **I miei turni** (sola lettura, solo i suoi) e, se è part-time, **Le mie disponibilità** (solo le sue); da **I miei turni > Scambi di turno** può proporre e accettare scambi. Non vede e non può aprire la sezione dei turni, dei dipendenti o del fabbisogno |
 
 **Account di prova** (solo per lo sviluppo, creati da `db/init/02_seed.sql`):
 

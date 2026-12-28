@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<TabPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="it.disagili.turnogiusto.ui.ScambiTitolareController"
+         tabClosingPolicy="UNAVAILABLE" stylesheets="@disponibilita.css" styleClass="pagina">
+    <tabs>
+        <Tab fx:id="daValutare" text="Scambi da valutare">
+            <fx:include fx:id="coda" source="gestione-scambi-view.fxml"/>
+        </Tab>
+        <Tab fx:id="storico" text="Storico scambi">
+            <fx:include fx:id="archivio" source="storico-scambi-view.fxml"/>
+        </Tab>
+    </tabs>
+</TabPane>

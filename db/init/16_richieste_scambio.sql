@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS richiesta_scambio (
     data_decisione DATETIME,
     motivazione_rifiuto TEXT,
     avvisi_confermati TEXT,
+    -- NULL identifica gli incarichi non registrati dalle versioni precedenti.
+    richiedente_caposala BOOLEAN NULL,
+    destinatario_caposala BOOLEAN NULL,
     INDEX ix_scambio_coda (stato, data_richiesta),
     FOREIGN KEY (richiedente_id) REFERENCES dipendente(id),
     FOREIGN KEY (destinatario_id) REFERENCES dipendente(id),

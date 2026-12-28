@@ -60,6 +60,18 @@ class ScorrimentoSchermateTest {
         verifica(DIPENDENTE, "Ferie e permessi", "invia", "annullaModifica", "aggiorna", "modifica", "elimina");
     }
 
+    @Test void scambiDiTurno() throws Exception {
+        verifica(DIPENDENTE, "Scambi di turno", "invia", "accetta", "rifiuta", "aggiorna");
+    }
+
+    @Test void oreLavorate() throws Exception {
+        verifica(TITOLARE, "Ore lavorate", "calcola");
+    }
+
+    @Test void riepilogoMensile() throws Exception {
+        verifica(TITOLARE, "Riepilogo mensile e consulente", "aggiorna", "esporta");
+    }
+
     private void verifica(Utente utente, String voce, String... pulsanti) throws Exception {
         SessioneUtente.accedi(utente);
         suJavaFx(() -> {

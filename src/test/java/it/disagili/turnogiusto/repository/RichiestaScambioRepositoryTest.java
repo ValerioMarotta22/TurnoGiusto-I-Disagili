@@ -95,7 +95,7 @@ class RichiestaScambioRepositoryTest {
             var valori = new HashMap<Integer, Object>();
             parametri.add(valori);
             return simula(PreparedStatement.class, (p, m, args) -> switch (m.getName()) {
-                case "setInt", "setString", "setObject" -> valori.put((int) args[0], args[1]);
+                case "setInt", "setString", "setObject", "setBoolean" -> valori.put((int) args[0], args[1]);
                 case "executeQuery", "getGeneratedKeys" -> risultato(risposte.remove());
                 case "executeUpdate" -> {
                     if (++scritture == guastoAllaScrittura) throw new SQLException("Guasto simulato");
@@ -123,8 +123,8 @@ class RichiestaScambioRepositoryTest {
         }
 
         void postiPresenti() {
-            risposte.add(List.of(Map.of(1, 20)));
-            risposte.add(List.of(Map.of(1, 21)));
+            risposte.add(List.of(Map.of(1, 20, "caposala", true)));
+            risposte.add(List.of(Map.of(1, 21, "caposala", false)));
         }
     }
 
@@ -537,6 +537,9 @@ class RichiestaScambioRepositoryTest {
         assertEquals(8, db.parametri.get(3).get(1));
         assertEquals(A.inizio(), db.parametri.get(3).get(5));
         assertEquals(B.fine(), db.parametri.get(3).get(10));
+        // Il destinatario 5 viene bloccato prima del richiedente 8.
+        assertEquals(false, db.parametri.get(3).get(13));
+        assertEquals(true, db.parametri.get(3).get(14));
     }
 
     @Test void nienteInvioSenzaTransazioneOSeIlPostoNonEsistePiu() {

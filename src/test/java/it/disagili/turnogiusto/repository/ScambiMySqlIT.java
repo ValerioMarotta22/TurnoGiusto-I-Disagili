@@ -66,7 +66,8 @@ class ScambiMySqlIT {
         }
         try (var c = apri(); var s = c.createStatement()) {
             for (String file : List.of("init/01_schema.sql", "init/06_assenze.sql", "init/07_richieste_assenza.sql", "init/11_gestione_caposala.sql",
-                    "init/12_commenti_certificati.sql", "migrations/16_richieste_scambio.sql", "init/16_richieste_scambio.sql")) {
+                    "init/12_commenti_certificati.sql", "migrations/16_richieste_scambio.sql",
+                    "migrations/17_incarichi_scambio.sql", "init/16_richieste_scambio.sql")) {
                 var script = Files.readString(Path.of("db", file)).replaceAll("(?m)^\\s*--.*$", "");
                 for (String sql : script.split(";")) if (!sql.isBlank()) s.execute(sql);
             }
@@ -81,8 +82,56 @@ class ScambiMySqlIT {
         if (container != null && container.matches("[0-9a-f]{64}")) docker("stop", "--time", "10", container);
     }
 
+    private VoceStoricoScambio nelloStorico(int id) throws SQLException {
+        var storico = new StoricoScambiRepository(ScambiMySqlIT::apri, Clock.systemDefaultZone());
+        var voci = storico.elenco().stream().filter(v -> v.richiesta().id() == id).toList();
+        assertEquals(1, voci.size());
+        return voci.getFirst();
+    }
+
+    @Test void storicoConservaITurniOriginaliDopoLoScambio() throws Exception {
+        int id = prepara(10, true);
+        var prima = nelloStorico(id);
+        assertEquals(VoceStoricoScambio.Incarichi.RICHIEDENTE, prima.incarichi());
+        assertEquals("Luca A", prima.richiedente());
+        assertEquals("Eva B", prima.destinatario());
+        service.approva(TITOLARE, service.apri(TITOLARE, id), Map.of(), true);
+        var dopo = nelloStorico(id);
+        assertTrue(dopo.richiesta().approvata());
+        assertEquals(prima.richiesta().turnoRichiedente(), dopo.richiesta().turnoRichiedente());
+        assertEquals(prima.richiesta().turnoDestinatario(), dopo.richiesta().turnoDestinatario());
+        assertEquals(VoceStoricoScambio.Incarichi.RICHIEDENTE, dopo.incarichi());
+        assertTrue(dopo.responsabile().contains("test"));
+        assertNotNull(dopo.richiesta().dataDecisione());
+    }
+
+    @Test void storicoRiportaIlMotivoDelRifiuto() throws Exception {
+        int id = prepara(11, true);
+        service.rifiuta(TITOLARE, service.apri(TITOLARE, id).richiesta(), "Copertura insufficiente");
+        var voce = nelloStorico(id);
+        assertEquals(StatoScambio.RIFIUTATO, voce.richiesta().stato());
+        assertEquals("Copertura insufficiente", voce.richiesta().motivazioneRifiuto());
+        assertTrue(voce.conCaposala());
+    }
+
+    @Test void dueCaposalaRestanoRiconoscibiliAncheDopoRifiutoECambioPiano() throws Exception {
+        int id = prepara(12, true, true);
+        service.rifiuta(TITOLARE, service.apri(TITOLARE, id).richiesta(), "Copertura");
+        try (var c = apri(); var s = c.createStatement()) {
+            s.executeUpdate("UPDATE assegnazione_caposala SET confermato=FALSE WHERE piano_id=12");
+            // Una seconda applicazione della migrazione deve lasciare intatti gli incarichi.
+            var script = Files.readString(Path.of("db/migrations/17_incarichi_scambio.sql"));
+            for (String sql : script.split(";")) if (!sql.isBlank()) s.execute(sql);
+        }
+        assertEquals(VoceStoricoScambio.Incarichi.ENTRAMBI, nelloStorico(id).incarichi());
+    }
+
     // Ogni prova usa una settimana diversa. Rilegge sempre da una nuova connessione.
     private int prepara(int settimana, boolean coinvolgeCapo) throws SQLException {
+        return prepara(settimana, coinvolgeCapo, false);
+    }
+
+    private int prepara(int settimana, boolean coinvolgeCapo, boolean collegaCapo) throws SQLException {
         var giorno = LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.MONDAY)).plusWeeks(settimana);
         var a = new RiferimentoTurno(Servizio.CENA, Ruolo.CAMERIERE, giorno.atTime(18, 0), giorno.plusDays(1).atTime(0, 30));
         var b = new RiferimentoTurno(Servizio.PRANZO, Ruolo.CAMERIERE, giorno.plusDays(2).atTime(11, 30), giorno.plusDays(2).atTime(16, 0));
@@ -101,6 +150,8 @@ class ScambiMySqlIT {
             }
             s.executeUpdate("INSERT INTO assegnazione_caposala VALUES (" + settimana + ",'" + giorno + "','CENA',"
                     + (coinvolgeCapo ? 5 : 9) + ",TRUE)");
+            if (collegaCapo) s.executeUpdate("INSERT INTO assegnazione_caposala VALUES (" + settimana
+                    + ",'" + giorno.plusDays(2) + "','PRANZO',8,TRUE)");
             var r = new RichiestaScambio(null, 5, 8, a, b, StatoScambio.IN_ATTESA_COLLEGA,
                     LocalDateTime.now().minusHours(1), "Prova", null, null, null);
             int id = repo.transazione(tx -> repo.inserisciSeLibera(tx, r));
@@ -133,6 +184,7 @@ class ScambiMySqlIT {
         service.rifiutaCaposala(CAPO, CODICE, voce.richiesta(), "Copertura");
         assertEquals("RIFIUTATO", stato(id));
         assertEquals("5,9,8", posti(1));
+        assertEquals(VoceStoricoScambio.Incarichi.ORDINARIO, nelloStorico(id).incarichi());
     }
 
     @Test void dueApprovazioniConcorrentiProduconoUnSoloScambioEUnSoloNuovoCaposala() throws Exception {
